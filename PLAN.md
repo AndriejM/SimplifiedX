@@ -107,11 +107,13 @@
 │   │   │   ├── app.js         # оболочка + роутер
 │   │   │   ├── dom.js         # h()-хелпер
 │   │   │   ├── components/    # tweet-card, action-bar, composer, ...
-│   │   │   └── pages/         # home, notifications, tweet, profile
+│   │   │   └── pages/         # home, notifications, tweet, settings
 │   │   └── styles/
 │   │       └── app.css
 │   └── shared/
-│       └── constants.js
+│       ├── constants.js
+│       ├── i18n.js            # словари en/ru + t(key, params)
+│       └── settings.js        # тема/язык: chrome.storage + кэш + подписка
 ├── dist/                      # сборка (в gitignore)
 ├── package.json
 ├── PLAN.md
@@ -187,10 +189,49 @@
       монтировании страницы (`get-active-downloads`)
 
 ### Этап 7 — Полировка
-- [ ] Тёмная тема, настройки (options-страница)
-- [ ] Профиль, поиск, закладки, списки
-- [ ] Авто-обновление queryId из бандлов X (или manual-процесс)
-- [ ] Горячие клавиши
+- [x] Тёмная тема: светлая / тёмная / авто (по системной схеме). Палитра —
+      CSS-переменные, тема разрешается в JS (`data-sx-theme="light|dark"`
+      на `<html>`), поэтому в CSS нет медиа-запросов на тему
+- [x] Экран настроек — встроенная страница `/settings` (пункт навигации
+      «Настройки»), а не отдельная options-страница: клиент и так полностью
+      заменяет x.com, так настройки доступнее и применяются без перезагрузки
+- [x] Локализация интерфейса: **английский + русский**. Выбор языка в
+      настройках («Авто (язык браузера)» / English / Русский). Все строки UI
+      вынесены в `src/shared/i18n.js` (словари + `t(key, params)`); смена
+      языка перерисовывает интерфейс на лету
+- [x] Закладки: страница `/bookmarks` — сохранённые твиты с бесконечным
+      скроллом (GraphQL Bookmarks, форма сверена с OldTwitter)
+- [x] Горячие клавиши: `n` — новый твит, `g` + буква (`h`/`n`/`b`/`s`) —
+      переходы по страницам, `?` — окно справки со списком шорткатов
+      (`src/content/ui/hotkeys.js`)
+- [x] Кеш страниц (keep-alive): посещённые страницы хранятся в памяти вместе
+      с позицией скролла, при возврате контейнер просто возвращается в DOM —
+      без повторного запроса и спиннера. TTL 5 мин (затем перерисовка для
+      свежести), лимит 30 записей с вытеснением LRU. После публикации твита
+      кеш ленты сбрасывается (`invalidatePages`), чтобы новый твит появился
+- [x] Поиск: страница `/search?q=...` — GraphQL SearchTimeline, вкладки
+      «Топ/Актуальные/Люди», смешанная выдача (твиты + пользователи),
+      бесконечный скролл. Ключ кеша учитывает query string
+- [x] Профиль: страница `/user/:screenName` — шапка (UserByScreenName: bio,
+      статистика, дата регистрации) + вкладки «Твиты» (UserTweets) / «Медиа»
+      (UserMedia, сетка). Клик по пользователю в поиске ведёт на профиль
+- [x] Списки: страница `/lists` (мои списки, ListsManagementPageTimeline) +
+      `/lists/:id` (твиты списка, ListLatestTweetsTimeline, треды
+      list-conversation-* разворачиваются в плоский список). Устойчивость к
+      частичным ошибкам GraphQL: X отвечает 200 с данными И errors[] (например
+      DecodeException на вложенном поле) — чтения терпимы к таким ошибкам при
+      наличии data, мутации строги (`allowPartial` в client.js)
+- [x] Устойчивость queryId: `graphqlRead` (GET→POST fallback на двух роутерах)
+      + диагностируемая ошибка «queryId устарел» при 404 на всех попытках +
+      задокументированный manual-процесс обновления хэшей (шапка queries.js).
+      Полный авто-поиск queryId из бандлов X — отложен как опциональное
+      развитие (требует host_permissions на abs.twimg.com и парсинга бандла)
+
+Примечание по настройкам: хранятся в `chrome.storage.local` (ключ `settings`:
+`theme`, `language`), модуль `src/shared/settings.js` держит синхронный кэш и
+подписку `onSettingsChange` — изменения синхронизируются между вкладками.
+Перевод твитов (этап 5) по-прежнему ориентирован на язык браузера и от
+настройки языка интерфейса не зависит.
 
 ## 6. Справочник API (изучено в примерах)
 
@@ -215,14 +256,36 @@ credentials: include
 | retweetButtonUnretweetMutation | `TSIYEnua4u_yleM5nrWzFw` | POST |
 | BookmarkAdd | `9559L3Eb62SZndMSVHIeNw` | POST |
 | BookmarkDelete | `jTTS9lZmxUq-eYwmY8pHiA` | POST |
-| CreateTweet | `zkcFc6F-RKRgWN8HUkJfZg` | POST |
+| deleteTweetMutation | `6DqoQrCrai4VWFRVzm9pDg` | POST |
+| CreateTweet | `k_VCwXXmI3UK310g-HTKLg` | POST |
 | CreateNoteTweet | `cuvrhmg0s4pGaLWV68NNnQ` | POST |
 | viewerQuery (текущий пользователь) | `HcYiSYyoBzhBjXZILa031w` | GET |
 | UserByScreenName | `q_Fp7aw0NeAi6XWtDrMRTQ` | GET |
-| SearchTimeline | `flaR-PUMshxFWZWPNpq4zA` | GET |
+| UserByRestId | `Bbaot8ySMtJD7K2t01gW7A` | GET |
+| UserTweets | `VgitpdpNZ-RUIp5D1Z_D-A` | GET |
+| UserMedia | `1dmA2m-qIsGm2XfqQtcD3A` | GET |
+| SearchTimeline | `flaR-PUMshxFWZWPNpq4zA` | POST |
 | Bookmarks | `3OjEFzT2VjX-X7w4KYBJRg` | GET |
 | Likes | `vni8vUvtZvJoIsl49VPudg` | GET |
-| UserMedia | `1dmA2m-qIsGm2XfqQtcD3A` | GET |
+| ListsManagementPageTimeline | `cl2dF-zeGiLvZDsMGZhL4g` | GET |
+| ListLatestTweetsTimeline | `2Vjeyo_L0nizAUhHe3fKyA` | GET |
+
+Примечания (сверено живьём 2026-12):
+- «GET»-чтения идут через `graphqlRead`: GET на `/i/api/graphql`, при 404 —
+  POST на том же роутере, затем POST на `api.<hostname>/graphql`.
+- **CreateTweet**: старый `zkcFc6F-RKRgWN8HUkJfZg` — silent no-op (200 без
+  ошибок, твит НЕ создаётся). Новый требует 8 relay-провайдеров
+  (`RELAY_PROVIDERS` в compose.js); ответ «тощий» — только
+  `create_tweet.tweet_results.{id,rest_id}`.
+- **UserByScreenName** — новая схема: переменные `screenName` (camelCase) +
+  `withIdentity` + 2 relay-провайдера; ответ по пути
+  `data.user_result_by_screen_name.result` (парсер помнит и старую форму
+  `data.user.result`). Без новых переменных — 422 «must be defined».
+- **SearchTimeline** требует POST (GET → 404 с пустым телом).
+- **UserMedia** гостю отвечает 404; с авторизацией работает.
+- Мутации: POST на `api.<hostname>/graphql` (старый роутер не содержит часть
+  новых операций); переменная `tweetId` (camelCase) — см. `varName` в
+  реестре queries.js.
 
 ### REST
 | Действие | Эндпоинт |
@@ -273,5 +336,6 @@ Tweet, что и GraphQL-твиты.
 | Хэши queryId меняются при деплоях X | Реестр в одном файле; процесс обновления в README; позже — авто-извлечение. Обновление 2026-12: мутации переименованы (BookmarkAdd и т.п.), переменная tweetId вместо tweet_id, база api.x.com/graphql (старый роутер /i/api/graphql не содержит часть новых операций — 404) |
 | Rate-limit (особенно перевод) | Учёт `x-rate-limit-*` заголовков, кэш, бэoff |
 | Изменение формы GraphQL-ответов | Парсер с фallback'ами legacy/новый формат |
+| Частичные ошибки GraphQL (200 + data + errors[], напр. DecodeException на вложенном поле) | Чтения терпимы (`allowPartial` в client.js): при наличии data рендерим без «битых» полей; мутации строги — нет «тихого успеха» |
 | Блокировка оригинала ломает служебные страницы | Исключения (`/i/flow/*`) + `?original=true` |
 | MV3 service worker засыпает | Реализовано (этап 6): при пробуждении SW и по запросу `get-active-downloads` состояние идущих загрузок восстанавливается из `chrome.downloads.search`; для загрузок с неизвестной вкладкой статус рассылается всем вкладкам x.com |
