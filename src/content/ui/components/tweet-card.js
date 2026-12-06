@@ -2,6 +2,7 @@ import { h, formatCount, relativeTime } from "../dom.js";
 import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
+import { replyIcon, retweetIcon, heartIcon, bookmarkIcon } from "../icons.js";
 import {
   favoriteTweet,
   unfavoriteTweet,
@@ -120,7 +121,7 @@ function actionBar(tweet) {
       title: "Ответить",
       onClick: () => navigate(`/status/${tweet.id}`),
     },
-    h("span", { class: "sx-action-icon" }, "💬"),
+    replyIcon(),
     h("span", { class: "sx-counter-value" }, formatCount(tweet.replyCount)),
   );
 
@@ -128,7 +129,7 @@ function actionBar(tweet) {
   const rtBtn = h(
     "button",
     { class: "sx-action sx-action--retweet", onClick: () => toggleRetweet() },
-    h("span", { class: "sx-action-icon" }, "🔁"),
+    retweetIcon(),
     rtValue,
   );
 
@@ -136,14 +137,14 @@ function actionBar(tweet) {
   const favBtn = h(
     "button",
     { class: "sx-action sx-action--fav", onClick: () => toggleFavorite() },
-    h("span", { class: "sx-action-icon" }, "♥"),
+    heartIcon(),
     favValue,
   );
 
   const bkBtn = h(
     "button",
     { class: "sx-action sx-action--bookmark", onClick: () => toggleBookmark() },
-    h("span", { class: "sx-action-icon" }, "🔖"),
+    bookmarkIcon(),
   );
 
   const { menuBtn, menu } = moreMenu(tweet);

@@ -88,10 +88,16 @@ export async function graphqlGet(queryId, operationName, variables = {}, feature
   return apiGet(`/i/api/graphql/${queryId}/${operationName}?${params}`);
 }
 
-// GraphQL-мутация: POST {variables, queryId}
+// GraphQL-мутация: POST {variables, queryId}.
+//
+// ВАЖНО: база — api.<hostname>/graphql, а не /i/api/graphql. Текущий клиент
+// X использует api.x.com для мутаций; старый роутер /i/api/graphql не
+// содержит часть новых операций и отвечает 404 (проверено 2026-12:
+// CreateRetweet/BookmarkAdd там отсутствуют). Чтение (graphqlGet) пока
+// оставлено на /i/api/graphql — там всё работает.
 export async function graphqlPost(queryId, operationName, variables = {}) {
-  return apiPost(`/i/api/graphql/${queryId}/${operationName}`, {
-    variables,
-    queryId,
-  });
+  return apiPost(
+    `https://api.${location.hostname}/graphql/${queryId}/${operationName}`,
+    { variables, queryId },
+  );
 }

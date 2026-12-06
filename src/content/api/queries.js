@@ -1,33 +1,42 @@
 // Реестр GraphQL-запросов X: queryId (хэш) + имя операции.
 //
 // ВАЖНО: queryId — это хэши, которые X меняет при своих деплоях.
-// Если запрос начинает возвращать ошибку — обновите хэш:
-//   1. Откройте x.com, DevTools → Network → фильтр "graphql".
-//   2. Найдите нужную операцию (имя в URL: /i/api/graphql/<queryId>/<Operation>).
-//   3. Скопируйте <queryId> и замените значение ниже.
-// (Хэши взяты из OldTwitter 1.9.12, актуальны на конец 2026.)
+// Если запрос начинает возвращать ошибку (404/422) — обновите хэш.
+//
+// Как найти актуальный queryId (проверено в декабре 2026):
+//   1. Откройте x.com/?original=true, DevTools → Network → фильтр "graphql".
+//   2. Найдите нужную операцию в URL: /i/api/graphql/<queryId>/<Operation>.
+//   3. Либо извлеките из бандлов: на странице ?original=true выполните в
+//      консоли поиск по загруженным скриптам паттерна
+//      params:{id:`<queryId>`,metadata:{},name:`<Operation>`,operationKind:...}
+//      (см. историю коммитов / PLAN.md).
+//
+// ВНИМАНИЕ: новые мутации X ожидают переменную tweetId (camelCase),
+// старые — tweet_id. Поле varName ниже фиксирует это для actions.js.
 
 export const Q = {
-  // Ленты
+  // Ленты (старые хэши всё ещё работают; новые — HomeLatestTimelineQuery /
+  // HomeTimeline — могут отличаться формой variables)
   homeLatestTimeline: { id: "ZibLTUqUvOqCmyVWrey-GA", name: "HomeLatestTimeline" }, // Подписки (хронология)
   homeTimeline: { id: "k3YiLNE_MAy5J-NANLERdg", name: "HomeTimeline" }, // Для тебя (алгоритм)
 
   // Твит
   tweetDetail: { id: "KwGBbJZc6DBx8EKmyQSP7g", name: "TweetDetail" },
-  createTweet: { id: "zkcFc6F-RKRgWN8HUkJfZg", name: "CreateTweet" },
-  createNoteTweet: { id: "cuvrhmg0s4pGaLWV68NNnQ", name: "CreateNoteTweet" }, // >280 символов
-  deleteTweet: { id: "nxpZCY2K-I6QoFHAHeojFQ", name: "DeleteTweet" },
+  createTweet: { id: "k_VCwXXmI3UK310g-HTKLg", name: "CreateTweet", varName: "tweetId" },
+  createNoteTweet: { id: "hRQBjzNTADwGqeMUxzDwAw", name: "createTweetNoteTweetMutation", varName: "tweetId" }, // >280 символов
+  deleteTweet: { id: "6DqoQrCrai4VWFRVzm9pDg", name: "deleteTweetMutation", varName: "tweetId" },
 
-  // Действия
-  favoriteTweet: { id: "lI07N6Otwv1PhnEgXILM7A", name: "FavoriteTweet" },
-  unfavoriteTweet: { id: "ZYKSe-w7KEslx3JhSIk5LA", name: "UnfavoriteTweet" },
-  createRetweet: { id: "mbRO74GrOvSfRcJnlMapnQ", name: "CreateRetweet" },
-  deleteRetweet: { id: "ZyZigVsNiFO6v1dEks1eWg", name: "DeleteRetweet" },
-  createBookmark: { id: "aoDbu3RHznuiSkQ9aNM67Q", name: "CreateBookmark" },
-  deleteBookmark: { id: "Wlmlj2-xzyS1GN3a6cj-mQ", name: "DeleteBookmark" },
+  // Действия (хэши обновлены 2026-12: старые CreateRetweet/DeleteRetweet/
+  // CreateBookmark дают 404/422; X переименовал операции и переменные)
+  favoriteTweet: { id: "gWHQmsY1Atd_XuOoMR2v5A", name: "FavoriteTweet", varName: "tweetId" },
+  unfavoriteTweet: { id: "ZYKSe-w7KEslx3JhSIk5LA", name: "UnfavoriteTweet", varName: "tweet_id" }, // новой замены не найдено, старый работает
+  retweet: { id: "lBRHQaQKWQwF0eaGzH209w", name: "CreateRetweet", varName: "tweetId" },
+  unretweet: { id: "TSIYEnua4u_yleM5nrWzFw", name: "retweetButtonUnretweetMutation", varName: "tweetId" },
+  bookmark: { id: "9559L3Eb62SZndMSVHIeNw", name: "BookmarkAdd", varName: "tweetId" },
+  unbookmark: { id: "jTTS9lZmxUq-eYwmY8pHiA", name: "BookmarkDelete", varName: "tweetId" },
 
   // Пользователи
-  userByScreenName: { id: "sLVLhk0bGj3MVFEKTdax1w", name: "UserByScreenName" },
+  userByScreenName: { id: "q_Fp7aw0NeAi6XWtDrMRTQ", name: "UserByScreenName" },
   userByRestId: { id: "Bbaot8ySMtJD7K2t01gW7A", name: "UserByRestId" },
   userMedia: { id: "1dmA2m-qIsGm2XfqQtcD3A", name: "UserMedia" },
 

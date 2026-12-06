@@ -8,15 +8,19 @@ import { Q } from "./queries.js";
 //   - блоки: REST v1.1 form-urlencoded (user_id).
 
 function tweetAction(query) {
-  return (tweetId) => graphqlPost(query.id, query.name, { tweet_id: tweetId });
+  // Новые мутации X ожидают tweetId (camelCase), старые — tweet_id
+  return (tweetId) =>
+    graphqlPost(query.id, query.name, {
+      [query.varName ?? "tweet_id"]: tweetId,
+    });
 }
 
 export const favoriteTweet = tweetAction(Q.favoriteTweet);
 export const unfavoriteTweet = tweetAction(Q.unfavoriteTweet);
-export const retweet = tweetAction(Q.createRetweet);
-export const unretweet = tweetAction(Q.deleteRetweet);
-export const bookmark = tweetAction(Q.createBookmark);
-export const unbookmark = tweetAction(Q.deleteBookmark);
+export const retweet = tweetAction(Q.retweet);
+export const unretweet = tweetAction(Q.unretweet);
+export const bookmark = tweetAction(Q.bookmark);
+export const unbookmark = tweetAction(Q.unbookmark);
 
 function restPost(path, fields) {
   return apiPost(path, fields, { json: false });
