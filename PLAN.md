@@ -156,9 +156,13 @@
       целевого твита
 
 ### Этап 4 — Публикация твита
-- [ ] Композер (модальное окно + `/compose`): текст, счётчик 280
-- [ ] CreateTweet / CreateNoteTweet (>280 символов)
-- [ ] Ответы и цитирование (in_reply_to_tweet_id, attachment_url)
+- [x] Композер (модальное окно): текст, счётчик 280 (взвешенная длина,
+      URL=23), автоответ на >280 — «заметка», Ctrl/Cmd+Enter, Escape,
+      аватар текущего пользователя (viewerQuery)
+- [x] CreateTweet / CreateNoteTweet (>280 символов; NoteTweet требует
+      Premium-подписку аккаунта)
+- [x] Ответы (in_reply_to_tweet_id) и цитирование (attachment_url):
+      кнопка «Ответить» в карточке/уведомлениях, «Цитировать» в меню твита
 - [ ] Загрузка медиа (media_library endpoint) — позже
 
 ### Этап 5 — Перевод
@@ -199,15 +203,16 @@ credentials: include
 | HomeLatestTimeline (Подписки) | `ZibLTUqUvOqCmyVWrey-GA` | GET |
 | HomeTimeline (Для тебя) | `k3YiLNE_MAy5J-NANLERdg` | GET |
 | TweetDetail | `KwGBbJZc6DBx8EKmyQSP7g` | GET |
-| FavoriteTweet | `lI07N6Otwv1PhnEgXILM7A` | POST |
+| FavoriteTweet | `gWHQmsY1Atd_XuOoMR2v5A` | POST |
 | UnfavoriteTweet | `ZYKSe-w7KEslx3JhSIk5LA` | POST |
-| CreateRetweet | `mbRO74GrOvSfRcJnlMapnQ` | POST |
-| DeleteRetweet | `ZyZigVsNiFO6v1dEks1eWg` | POST |
-| CreateBookmark | `aoDbu3RHznuiSkQ9aNM67Q` | POST |
-| DeleteBookmark | `Wlmlj2-xzyS1GN3a6cj-mQ` | POST |
+| CreateRetweet | `lBRHQaQKWQwF0eaGzH209w` | POST |
+| retweetButtonUnretweetMutation | `TSIYEnua4u_yleM5nrWzFw` | POST |
+| BookmarkAdd | `9559L3Eb62SZndMSVHIeNw` | POST |
+| BookmarkDelete | `jTTS9lZmxUq-eYwmY8pHiA` | POST |
 | CreateTweet | `zkcFc6F-RKRgWN8HUkJfZg` | POST |
 | CreateNoteTweet | `cuvrhmg0s4pGaLWV68NNnQ` | POST |
-| UserByScreenName | `sLVLhk0bGj3MVFEKTdax1w` | GET |
+| viewerQuery (текущий пользователь) | `HcYiSYyoBzhBjXZILa031w` | GET |
+| UserByScreenName | `q_Fp7aw0NeAi6XWtDrMRTQ` | GET |
 | SearchTimeline | `flaR-PUMshxFWZWPNpq4zA` | GET |
 | Bookmarks | `3OjEFzT2VjX-X7w4KYBJRg` | GET |
 | Likes | `vni8vUvtZvJoIsl49VPudg` | GET |

@@ -22,8 +22,15 @@ export const Q = {
 
   // Твит
   tweetDetail: { id: "KwGBbJZc6DBx8EKmyQSP7g", name: "TweetDetail" },
-  createTweet: { id: "k_VCwXXmI3UK310g-HTKLg", name: "CreateTweet", varName: "tweetId" },
-  createNoteTweet: { id: "hRQBjzNTADwGqeMUxzDwAw", name: "createTweetNoteTweetMutation", varName: "tweetId" }, // >280 символов
+  // Публикация (этап 4). Свершено живым запросом 2026-12:
+  //   - старый CreateTweet (zkcFc6F…) работает: POST {variables:{tweet_text,…}, queryId}
+  //     на api.<host>/graphql даёт бизнес-ответ (ожидался нетекстовый твит).
+  //   - новый хэш CreateTweet (k_VCwXXmI3UK310g-HTKLg) требует relay-провайдеры
+  //     (__relay_internal__pv__…relayprovider) — 422 GRAPHQL_VALIDATION_FAILED,
+  //     поэтому не используем.
+  //   - CreateNoteTweet (>280) требует Premium-подписку аккаунта.
+  createTweet: { id: "zkcFc6F-RKRgWN8HUkJfZg", name: "CreateTweet" },
+  createNoteTweet: { id: "cuvrhmg0s4pGaLWV68NNnQ", name: "CreateNoteTweet" }, // >280 символов (нужен Premium)
   deleteTweet: { id: "6DqoQrCrai4VWFRVzm9pDg", name: "deleteTweetMutation", varName: "tweetId" },
 
   // Действия (хэши обновлены 2026-12: старые CreateRetweet/DeleteRetweet/
@@ -36,6 +43,9 @@ export const Q = {
   unbookmark: { id: "jTTS9lZmxUq-eYwmY8pHiA", name: "BookmarkDelete", varName: "tweetId" },
 
   // Пользователи
+  // Текущий пользователь. Требует две переменные Relay-провайдеров
+  // (см. user.js) — без них 422. verify_credentials (REST) для веб-сессии = 404.
+  viewer: { id: "HcYiSYyoBzhBjXZILa031w", name: "viewerQuery" },
   userByScreenName: { id: "q_Fp7aw0NeAi6XWtDrMRTQ", name: "UserByScreenName" },
   userByRestId: { id: "Bbaot8ySMtJD7K2t01gW7A", name: "UserByRestId" },
   userMedia: { id: "1dmA2m-qIsGm2XfqQtcD3A", name: "UserMedia" },

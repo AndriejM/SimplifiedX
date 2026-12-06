@@ -2,6 +2,7 @@ import { h } from "./dom.js";
 import { renderHome } from "./pages/home.js";
 import { renderTweetPage } from "./pages/tweet.js";
 import { renderNotifications } from "./pages/notifications.js";
+import { openComposer } from "./components/composer.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -63,10 +64,17 @@ export function mountApp() {
       label,
     );
 
+  const composeBtn = h(
+    "button",
+    { class: "sx-compose-btn", onClick: () => openComposer({}) },
+    "Написать",
+  );
+
   const nav = h(
     "nav",
     { class: "sx-nav" },
     h("div", { class: "sx-logo" }, "Simplified X"),
+    composeBtn,
     navLink("/", "Лента"),
     navLink("/notifications", "Уведомления"),
   );

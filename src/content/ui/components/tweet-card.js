@@ -2,6 +2,7 @@ import { h, formatCount, relativeTime } from "../dom.js";
 import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
+import { openComposer } from "./composer.js";
 import { replyIcon, retweetIcon, heartIcon, bookmarkIcon } from "../icons.js";
 import {
   favoriteTweet,
@@ -119,7 +120,16 @@ function actionBar(tweet) {
     {
       class: "sx-action",
       title: "Ответить",
-      onClick: () => navigate(`/status/${tweet.id}`),
+      onClick: () =>
+        openComposer({
+          replyTo: tweet.id,
+          initialText: tweet.user?.screenName ? `@${tweet.user.screenName} ` : "",
+          preview: {
+            kind: "reply",
+            screenName: tweet.user?.screenName,
+            text: tweet.text,
+          },
+        }),
     },
     replyIcon(),
     h("span", { class: "sx-counter-value" }, formatCount(tweet.replyCount)),
@@ -286,6 +296,7 @@ function moreMenu(tweet) {
       return;
     }
     menu.replaceChildren(
+      item("Цитировать", quoteTweet),
       item(
         state.following
           ? `Отписаться от @${user.screenName}`
@@ -299,6 +310,13 @@ function moreMenu(tweet) {
         toggleBlock,
       ),
     );
+  }
+
+  function quoteTweet() {
+    openComposer({
+      quoteUrl: `https://x.com/i/status/${tweet.id}`,
+      preview: { kind: "quote", screenName: user.screenName, text: tweet.text },
+    });
   }
 
   async function toggleFollow() {

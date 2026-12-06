@@ -1,6 +1,7 @@
 import { h, relativeTime } from "../dom.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
+import { openComposer } from "./composer.js";
 import { favoriteTweet, unfavoriteTweet } from "../../api/actions.js";
 import {
   replyIcon,
@@ -103,10 +104,20 @@ function actionRow(n) {
       "button",
       {
         class: "sx-notification-action",
-        title: "Открыть ветку",
+        title: "Ответить",
         onClick: (e) => {
           e.stopPropagation();
-          navigate(`/status/${n.tweet.id}`);
+          openComposer({
+            replyTo: n.tweet.id,
+            initialText: n.tweet.user?.screenName
+              ? `@${n.tweet.user.screenName} `
+              : "",
+            preview: {
+              kind: "reply",
+              screenName: n.tweet.user?.screenName,
+              text: n.tweet.text,
+            },
+          });
         },
       },
       replyIcon(),

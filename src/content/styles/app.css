@@ -535,3 +535,183 @@ body {
   background: rgba(249, 24, 128, 0.1);
   color: #f91880;
 }
+
+/* ==========================================================================
+   Композер (этап 4): кнопка «Написать» + модальное окно публикации
+   ========================================================================== */
+
+/* Кнопка «Написать» в боковой навигации */
+.sx-compose-btn {
+  display: block;
+  width: 100%;
+  margin: 4px 0 14px;
+  padding: 12px 0;
+  border: none;
+  border-radius: 9999px;
+  background: #1d9bf0;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sx-compose-btn:hover {
+  background: #1a8cd8;
+}
+
+/* Подложка модального окна */
+.sx-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(91, 112, 131, 0.4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 16px 16px;
+}
+
+.sx-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 84vh;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 0 24px rgba(15, 20, 25, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+
+.sx-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-bottom: 1px solid #eff3f4;
+}
+
+.sx-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sx-modal-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #0f1419;
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sx-modal-close:hover {
+  background: #e7ecf0;
+}
+
+.sx-modal-body {
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+/* Автор (текущий пользователь) */
+.sx-composer-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sx-composer-author .sx-avatar {
+  width: 40px;
+  height: 40px;
+}
+
+/* Превью ответа/цитируемого твита */
+.sx-composer-preview {
+  border: 1px solid #cfd9de;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.sx-composer-preview-label {
+  color: #536471;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.sx-composer-preview-author {
+  color: #536471;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.sx-composer-preview-text {
+  color: #0f1419;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Поле ввода */
+.sx-composer-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #0f1419;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 0;
+}
+
+/* Футер: счётчик + кнопка публикации */
+.sx-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.sx-composer-counter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sx-composer-counter {
+  font-size: 14px;
+  color: #536471;
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-composer-counter--over {
+  color: #f4212e;
+  font-weight: 700;
+}
+
+.sx-composer-note-hint {
+  font-size: 12px;
+  color: #536471;
+  overflow-wrap: anywhere;
+}
+
+.sx-composer-post {
+  margin: 0;
+  flex-shrink: 0;
+  padding: 8px 20px;
+}
