@@ -20,9 +20,21 @@ body {
   line-height: 1.4;
 }
 
+/* Тёмная тема системы: CSS x.com при prefers-color-scheme: dark красит
+   html в чёрный и перекрывает наш светлый фон в каскаде. Фиксируем фон
+   !important'ом и color-scheme: light (иначе тёмные скроллбары/формы). */
+html {
+  background: #ffffff !important;
+  color-scheme: light !important;
+}
+
 #sx-root {
   display: flex;
   min-height: 100vh;
+  /* Фон на самом контейнере: body не растягивается на всю высоту
+     скролла (ограничения CSS x.com), и за его пределами canvas чёрный —
+     прозрачные карточки оказывались на чёрном с невидимым текстом. */
+  background: #ffffff;
 }
 
 /* Навигация */
