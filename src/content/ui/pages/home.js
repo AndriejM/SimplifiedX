@@ -15,6 +15,10 @@ export function renderHome(root) {
   let cursor = null;
   let loading = false;
   let sentinelVisible = false;
+  // Счётчик поколений: переключение вкладки инвалидирует уже запущенные,
+  // но не завершившиеся запросы (иначе их ответ попадёт в список другой
+  // вкладки). Та же схема, что в pages/notifications.js.
+  let generation = 0;
 
   const status = h("p", { class: "sx-status sx-muted" });
   const list = h("div", { class: "sx-tweet-list" });
@@ -65,12 +69,16 @@ export function renderHome(root) {
   }
 
   async function load(append) {
-    if (loading) return;
+    // Догрузку блокируем, если уже грузим; свежую загрузку (вкладки/первый
+    // вход) — нет: она инвалидирует предыдущую через gen.
+    if (append && loading) return;
+    const gen = ++generation;
     loading = true;
     sentinelHint.textContent = append ? "Загрузка..." : "";
     status.textContent = append ? "" : "Загрузка ленты...";
     try {
       const { tweets, cursorBottom } = await FEEDS[activeFeed].load(cursor);
+      if (gen !== generation) return; // устаревший ответ — отбрасываем
       cursor = cursorBottom;
       if (!append) list.replaceChildren();
       list.append(...tweets.map(tweetCard));
@@ -78,11 +86,14 @@ export function renderHome(root) {
         ? `Показано твитов: ${list.children.length}`
         : "Твитов нет";
     } catch (err) {
+      if (gen !== generation) return;
       status.textContent = `Ошибка: ${err.message}`;
     } finally {
-      loading = false;
-      sentinelHint.textContent = "";
-      maybeLoadMore();
+      if (gen === generation) {
+        loading = false;
+        sentinelHint.textContent = "";
+        maybeLoadMore();
+      }
     }
   }
 

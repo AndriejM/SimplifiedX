@@ -18,6 +18,11 @@ export function renderNotifications(root) {
   let cursor = null;
   let loading = false;
   let sentinelVisible = false;
+  // Счётчик поколений: переключение вкладки/повторный load() инвалидирует
+  // уже запущенные (но ещё не завершившиеся) запросы, чтобы их ответ не
+  // попал в список другой вкладки. API отвечает несколько секунд, поэтому
+  // гонка реальна.
+  let generation = 0;
 
   const status = h("p", { class: "sx-status sx-muted" });
   const list = h("div", { class: "sx-notification-list" });
@@ -64,7 +69,10 @@ export function renderNotifications(root) {
   }
 
   async function load(append) {
-    if (loading) return;
+    // Догрузку (append) блокируем, если уже грузим; свежую загрузку
+    // (вкладки/первый вход) — нет, она инвалидирует предыдущую через gen.
+    if (append && loading) return;
+    const gen = ++generation;
     loading = true;
     sentinelHint.textContent = append ? "Загрузка..." : "";
     status.textContent = append ? "" : "Загрузка уведомлений...";
@@ -73,6 +81,7 @@ export function renderNotifications(root) {
         await getNotifications(cursor, {
           onlyMentions: TABS[activeTab].onlyMentions,
         });
+      if (gen !== generation) return; // устаревший ответ — отбрасываем
       cursor = cursorBottom;
       if (!append) list.replaceChildren();
       list.append(...notifications.map(notificationCard));
@@ -83,11 +92,14 @@ export function renderNotifications(root) {
         markAsRead(cursorTop);
       }
     } catch (err) {
+      if (gen !== generation) return;
       status.textContent = `Ошибка: ${err.message}`;
     } finally {
-      loading = false;
-      sentinelHint.textContent = "";
-      maybeLoadMore();
+      if (gen === generation) {
+        loading = false;
+        sentinelHint.textContent = "";
+        maybeLoadMore();
+      }
     }
   }
 
