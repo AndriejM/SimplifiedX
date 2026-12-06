@@ -3,6 +3,7 @@ import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
 import { openComposer } from "./composer.js";
+import { translateTweet, browserLang } from "../../api/translate.js";
 import { replyIcon, retweetIcon, heartIcon, bookmarkIcon } from "../icons.js";
 import {
   favoriteTweet,
@@ -48,6 +49,57 @@ export function tweetCard(tweet, { lead = false } = {}) {
   );
 
   const text = h("div", { class: "sx-tweet-text" }, inner.text);
+
+  // Перевод (этап 5): кнопка «Перевести», если язык твита не совпадает
+  // с языком браузера. Замена текста на месте + «Показать оригинал».
+  const translateBar = h("div", { class: "sx-translate-bar" });
+  const tweetLang = inner.lang;
+  const uiLang = browserLang();
+  const canTranslate = !!tweetLang && tweetLang !== "und" && tweetLang !== uiLang;
+
+  function renderTranslateOffer() {
+    translateBar.replaceChildren(
+      h(
+        "button",
+        { class: "sx-translate-btn", onClick: doTranslate },
+        `Перевести с ${tweetLang}`,
+      ),
+    );
+  }
+
+  async function doTranslate() {
+    const btn = translateBar.querySelector("button");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Переводим...";
+    }
+    try {
+      const res = await translateTweet(inner.id);
+      text.replaceChildren(res.text);
+      translateBar.replaceChildren(
+        h(
+          "span",
+          { class: "sx-translate-info" },
+          `Переведено с ${res.sourceLang ?? tweetLang}`,
+        ),
+        h(
+          "button",
+          { class: "sx-translate-btn", onClick: restoreOriginal },
+          "Показать оригинал",
+        ),
+      );
+    } catch (err) {
+      toast(err.message);
+      renderTranslateOffer();
+    }
+  }
+
+  function restoreOriginal() {
+    text.replaceChildren(inner.text);
+    renderTranslateOffer();
+  }
+
+  if (canTranslate) renderTranslateOffer();
 
   const media = inner.media?.length
     ? h(
@@ -96,6 +148,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
       : null,
     header,
     text,
+    canTranslate ? translateBar : null,
     media,
     quoted,
     footer,

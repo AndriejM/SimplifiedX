@@ -11,11 +11,12 @@ const BEARER_TOKEN =
   "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
 
 export class ApiError extends Error {
-  constructor(message, { code, rateLimitReset } = {}) {
+  constructor(message, { code, rateLimitReset, rateLimitRemaining } = {}) {
     super(message);
     this.name = "ApiError";
     this.code = code;
-    this.rateLimitReset = rateLimitReset;
+    this.rateLimitReset = rateLimitReset; // unix-секунды сброса лимита
+    this.rateLimitRemaining = rateLimitRemaining;
   }
 }
 
@@ -42,6 +43,11 @@ async function parseResponse(res) {
   } catch {
     throw new ApiError(`HTTP ${res.status}: ответ не разобран`);
   }
+  // Заголовки rate-limit — для backoff'а (перевод и мутации)
+  const rl = {
+    rateLimitReset: Number(res.headers.get("x-rate-limit-reset")) || null,
+    rateLimitRemaining: res.headers.get("x-rate-limit-remaining"),
+  };
   const error = data?.errors?.[0];
   if (error?.code === 32) {
     throw new ApiError("Не авторизованы в X — войдите в аккаунт на сайте");
@@ -49,10 +55,11 @@ async function parseResponse(res) {
   if (error) {
     throw new ApiError(error.message || `Ошибка API (код ${error.code})`, {
       code: error.code,
+      ...rl,
     });
   }
   if (!res.ok) {
-    throw new ApiError(`HTTP ${res.status}`);
+    throw new ApiError(`HTTP ${res.status}`, rl);
   }
   return data;
 }
