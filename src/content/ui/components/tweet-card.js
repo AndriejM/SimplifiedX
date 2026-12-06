@@ -1,11 +1,32 @@
 import { h, formatCount, relativeTime } from "../dom.js";
 import { bestVideoUrl } from "../../api/parse.js";
+import { navigate } from "../app.js";
+import { toast } from "../toast.js";
+import {
+  favoriteTweet,
+  unfavoriteTweet,
+  retweet,
+  unretweet,
+  bookmark,
+  unbookmark,
+  followUser,
+  unfollowUser,
+  blockUser,
+  unblockUser,
+} from "../../api/actions.js";
 
-// Карточка твита. Этап 0: только отображение (автор, текст, медиа, счётчики).
-// Этап 1–2: футер с кнопками (Ответ/Ретвит/Лайк/Закладки) и действиями.
+// Карточка твита: автор, текст, медиа, цитата + футер действий
+// (Ответ / Ретвит / Лайк / Закладки / меню: подписка, блокировка).
+//
+// Действия — оптимистичные: UI меняется сразу, при ошибке состояние
+// откатывается и показывается тост. Для ретвитов контент и действия
+// относятся к оригинальному твиту (retweetedStatus), метка — к автору
+// ретвита.
 
-export function tweetCard(tweet) {
-  const user = tweet.user ?? {};
+export function tweetCard(tweet, { lead = false } = {}) {
+  const inner =
+    tweet.isRetweet && tweet.retweetedStatus ? tweet.retweetedStatus : tweet;
+  const user = inner.user ?? {};
 
   const header = h(
     "div",
@@ -20,17 +41,17 @@ export function tweetCard(tweet) {
       user.verified ? h("span", { class: "sx-verified" }, "✓") : null,
       h("span", { class: "sx-author-handle" }, `@${user.screenName ?? ""}`),
       h("span", { class: "sx-dot" }, "·"),
-      h("span", { class: "sx-tweet-time" }, relativeTime(tweet.createdAt)),
+      h("span", { class: "sx-tweet-time" }, relativeTime(inner.createdAt)),
     ),
   );
 
-  const text = h("div", { class: "sx-tweet-text" }, tweet.text);
+  const text = h("div", { class: "sx-tweet-text" }, inner.text);
 
-  const media = tweet.media?.length
+  const media = inner.media?.length
     ? h(
         "div",
         { class: "sx-tweet-media" },
-        ...tweet.media.map((m) =>
+        ...inner.media.map((m) =>
           m.type === "photo"
             ? h("img", { class: "sx-media-photo", src: m.url, alt: m.altText ?? "" })
             : h("video", {
@@ -43,32 +64,33 @@ export function tweetCard(tweet) {
       )
     : null;
 
-  const quoted = tweet.quoted
+  const quoted = inner.quoted
     ? h(
         "div",
         { class: "sx-tweet-quoted" },
         h(
           "div",
           { class: "sx-quoted-header" },
-          `@${tweet.quoted.user?.screenName ?? ""}`,
+          `@${inner.quoted.user?.screenName ?? ""}`,
         ),
-        h("div", { class: "sx-quoted-text" }, tweet.quoted.text),
+        h("div", { class: "sx-quoted-text" }, inner.quoted.text),
       )
     : null;
 
-  const footer = h(
-    "div",
-    { class: "sx-tweet-footer" },
-    counter("💬", tweet.replyCount),
-    counter("🔁", tweet.retweetCount),
-    counter("⭐", tweet.favoriteCount),
-  );
+  const { footer } = actionBar(inner);
 
-  return h(
+  const card = h(
     "article",
-    { class: "sx-tweet", dataset: { id: tweet.id } },
+    {
+      class: `sx-tweet${lead ? " sx-tweet--lead" : ""}`,
+      dataset: { id: inner.id },
+    },
     tweet.isRetweet
-      ? h("div", { class: "sx-retweet-label" }, "Вы ретвитнули")
+      ? h(
+          "div",
+          { class: "sx-retweet-label" },
+          `${tweet.user?.name ?? "Кто-то"} ретвитнул(а)`,
+        )
       : null,
     header,
     text,
@@ -76,13 +98,250 @@ export function tweetCard(tweet) {
     quoted,
     footer,
   );
+
+  // Клик по карточке открывает страницу твита (кроме кликов по кнопкам)
+  card.addEventListener("click", (e) => {
+    if (e.target.closest("button, a, .sx-menu")) return;
+    navigate(`/status/${inner.id}`);
+  });
+
+  return card;
 }
 
-function counter(icon, count) {
-  return h(
-    "span",
-    { class: "sx-counter" },
-    h("span", { class: "sx-counter-icon" }, icon),
-    h("span", { class: "sx-counter-value" }, formatCount(count)),
+// Футер действий + меню «ещё». Состояние живёт в объекте tweet
+// (мутируется оптимистично), DOM обновляется через sync().
+function actionBar(tweet) {
+  let busy = false;
+
+  const replyBtn = h(
+    "button",
+    {
+      class: "sx-action",
+      title: "Ответить",
+      onClick: () => navigate(`/status/${tweet.id}`),
+    },
+    h("span", { class: "sx-action-icon" }, "💬"),
+    h("span", { class: "sx-counter-value" }, formatCount(tweet.replyCount)),
   );
+
+  const rtValue = h("span", { class: "sx-counter-value" });
+  const rtBtn = h(
+    "button",
+    { class: "sx-action sx-action--retweet", onClick: () => toggleRetweet() },
+    h("span", { class: "sx-action-icon" }, "🔁"),
+    rtValue,
+  );
+
+  const favValue = h("span", { class: "sx-counter-value" });
+  const favBtn = h(
+    "button",
+    { class: "sx-action sx-action--fav", onClick: () => toggleFavorite() },
+    h("span", { class: "sx-action-icon" }, "♥"),
+    favValue,
+  );
+
+  const bkBtn = h(
+    "button",
+    { class: "sx-action sx-action--bookmark", onClick: () => toggleBookmark() },
+    h("span", { class: "sx-action-icon" }, "🔖"),
+  );
+
+  const { menuBtn, menu } = moreMenu(tweet);
+
+  function sync() {
+    rtValue.textContent = formatCount(tweet.retweetCount);
+    rtBtn.classList.toggle("active", tweet.retweeted);
+    rtBtn.title = tweet.retweeted ? "Убрать ретвит" : "Ретвит";
+    favValue.textContent = formatCount(tweet.favoriteCount);
+    favBtn.classList.toggle("active", tweet.favorited);
+    favBtn.title = tweet.favorited ? "Убрать из избранного" : "Нравится";
+    bkBtn.classList.toggle("active", tweet.bookmarked);
+    bkBtn.title = tweet.bookmarked ? "Убрать из закладок" : "В закладки";
+  }
+  sync();
+
+  // Оптимистичное выполнение: mutate() применяется сразу и повторно
+  // при ошибке (все операции симметричны), поэтому откат — тот же вызов.
+  async function optimistic(request, mutate) {
+    if (busy) return;
+    busy = true;
+    mutate();
+    sync();
+    try {
+      await request();
+    } catch (err) {
+      mutate();
+      sync();
+      toast(err.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  const toggleFavorite = () =>
+    optimistic(
+      tweet.favorited ? () => unfavoriteTweet(tweet.id) : () => favoriteTweet(tweet.id),
+      () => {
+        tweet.favorited = !tweet.favorited;
+        tweet.favoriteCount = Math.max(
+          0,
+          tweet.favoriteCount + (tweet.favorited ? 1 : -1),
+        );
+      },
+    );
+
+  const toggleRetweet = () =>
+    optimistic(
+      tweet.retweeted ? () => unretweet(tweet.id) : () => retweet(tweet.id),
+      () => {
+        tweet.retweeted = !tweet.retweeted;
+        tweet.retweetCount = Math.max(
+          0,
+          tweet.retweetCount + (tweet.retweeted ? 1 : -1),
+        );
+      },
+    );
+
+  const toggleBookmark = () =>
+    optimistic(
+      tweet.bookmarked ? () => unbookmark(tweet.id) : () => bookmark(tweet.id),
+      () => {
+        tweet.bookmarked = !tweet.bookmarked;
+      },
+    );
+
+  const footer = h(
+    "div",
+    { class: "sx-tweet-footer" },
+    replyBtn,
+    rtBtn,
+    favBtn,
+    bkBtn,
+    menuBtn,
+    menu,
+  );
+
+  return { footer };
+}
+
+// Меню «ещё»: подписка и блокировка. Состояние (following/blocked)
+// неизвестно из ленты заранее — ведём локально и обновляем после успеха.
+function moreMenu(tweet) {
+  const user = tweet.user ?? {};
+  const state = {
+    following: !!user.following,
+    blocked: false,
+  };
+
+  const menu = h("div", { class: "sx-menu", hidden: true });
+
+  const menuBtn = h(
+    "button",
+    {
+      class: "sx-action sx-action--more",
+      title: "Ещё",
+      text: "⋯",
+      onClick: (e) => {
+        e.stopPropagation();
+        menu.hidden ? open() : close();
+      },
+    },
+  );
+
+  function close() {
+    menu.hidden = true;
+    document.removeEventListener("click", onOutside, true);
+  }
+
+  function onOutside(e) {
+    if (!menu.contains(e.target) && e.target !== menuBtn) close();
+  }
+
+  function open() {
+    renderItems();
+    menu.hidden = false;
+    // Откладываем: иначе текущий клик сразу закрыл бы только что открытое меню
+    setTimeout(() => document.addEventListener("click", onOutside, true), 0);
+  }
+
+  function item(label, onClick) {
+    return h(
+      "button",
+      {
+        class: "sx-menu-item",
+        onClick: (e) => {
+          e.stopPropagation();
+          close();
+          onClick();
+        },
+      },
+      label,
+    );
+  }
+
+  function renderItems() {
+    if (!user.id) {
+      menu.replaceChildren(item("Нет действий", () => {}));
+      return;
+    }
+    menu.replaceChildren(
+      item(
+        state.following
+          ? `Отписаться от @${user.screenName}`
+          : `Подписаться на @${user.screenName}`,
+        toggleFollow,
+      ),
+      item(
+        state.blocked
+          ? `Разблокировать @${user.screenName}`
+          : `Заблокировать @${user.screenName}`,
+        toggleBlock,
+      ),
+    );
+  }
+
+  async function toggleFollow() {
+    if (state.following && !confirm(`Отписаться от @${user.screenName}?`)) {
+      return;
+    }
+    state.following = !state.following;
+    user.following = state.following;
+    try {
+      await (state.following
+        ? followUser(user.screenName)
+        : unfollowUser(user.screenName));
+      toast(state.following ? "Вы подписались" : "Вы отписались", {
+        type: "ok",
+      });
+    } catch (err) {
+      state.following = !state.following;
+      user.following = state.following;
+      toast(err.message);
+    }
+  }
+
+  async function toggleBlock() {
+    if (
+      !state.blocked &&
+      !confirm(
+        `Заблокировать @${user.screenName}? Пользователь не сможет подписаться на вас и смотреть ваши твиты.`,
+      )
+    ) {
+      return;
+    }
+    state.blocked = !state.blocked;
+    try {
+      await (state.blocked
+        ? blockUser(user.id)
+        : unblockUser(user.id));
+      toast(state.blocked ? "Пользователь заблокирован" : "Пользователь разблокирован", {
+        type: "ok",
+      });
+    } catch (err) {
+      state.blocked = !state.blocked;
+      toast(err.message);
+    }
+  }
+
+  return { menuBtn, menu };
 }

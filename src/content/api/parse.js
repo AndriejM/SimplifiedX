@@ -53,13 +53,14 @@ export function parseTweetResult(result) {
     replyCount: legacy.reply_count ?? 0,
     favorited: !!legacy.favorited,
     retweeted: !!legacy.retweeted,
+    bookmarked: !!legacy.bookmarked,
     user,
     media: extractMedia(legacy),
     quoted: result.quoted_status_result?.result
       ? parseTweetResult(result.quoted_status_result.result)
       : null,
     retweetedStatus: retweetResult ? parseTweetResult(retweetResult) : null,
-    isRetweet: !!retweetedResult,
+    isRetweet: !!retweetResult,
   };
 }
 

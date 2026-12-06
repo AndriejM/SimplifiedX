@@ -2,10 +2,8 @@ import { h } from "../dom.js";
 import { tweetCard } from "../components/tweet-card.js";
 import { getFollowingTimeline, getForYouTimeline } from "../../api/timeline.js";
 
-// Страница «Лента» — smoke-тест этапа 0:
-// проверка всего конвейера (блокировка оригинала → API-клиент → аутентификация
-// → парсинг → рендер). Этап 1 превратит её в полноценную ленту с вкладками,
-// бесконечным скроллом и футером действий.
+// Страница «Лента»: вкладки «Подписки» / «Для тебя»,
+// бесконечный скролл по cursor-bottom.
 
 const FEEDS = {
   following: { label: "Подписки", load: getFollowingTimeline },
@@ -16,15 +14,33 @@ export function renderHome(root) {
   let activeFeed = "following";
   let cursor = null;
   let loading = false;
+  let sentinelVisible = false;
 
   const status = h("p", { class: "sx-status sx-muted" });
   const list = h("div", { class: "sx-tweet-list" });
   const tabs = h("div", { class: "sx-tabs" });
-  const loadMore = h(
-    "button",
-    { class: "sx-button", onClick: () => load(true) },
-    "Загрузить ещё",
+  const sentinelHint = h("span", {});
+  const sentinel = h("div", { class: "sx-sentinel" }, sentinelHint);
+
+  // Бесконечный скролл: когда sentinel у нижнего края экрана (с запасом
+  // rootMargin) и есть cursor-bottom — грузим следующую страницу.
+  // sentinelVisible + вызов в finally обрабатывают случай, когда первая
+  // страница не заполнила экран (повторного события IntersectionObserver
+  // не будет).
+  const observer = new IntersectionObserver(
+    (entries) => {
+      sentinelVisible = entries[0].isIntersecting;
+      maybeLoadMore();
+    },
+    { rootMargin: "600px 0px" },
   );
+  observer.observe(sentinel);
+
+  function maybeLoadMore() {
+    if (sentinelVisible && sentinel.isConnected && cursor && !loading) {
+      load(true);
+    }
+  }
 
   function renderTabs() {
     tabs.replaceChildren(
@@ -51,8 +67,8 @@ export function renderHome(root) {
   async function load(append) {
     if (loading) return;
     loading = true;
-    loadMore.disabled = true;
-    status.textContent = append ? "Загрузка..." : "Загрузка ленты...";
+    sentinelHint.textContent = append ? "Загрузка..." : "";
+    status.textContent = append ? "" : "Загрузка ленты...";
     try {
       const { tweets, cursorBottom } = await FEEDS[activeFeed].load(cursor);
       cursor = cursorBottom;
@@ -61,12 +77,12 @@ export function renderHome(root) {
       status.textContent = tweets.length
         ? `Показано твитов: ${list.children.length}`
         : "Твитов нет";
-      loadMore.hidden = !cursorBottom;
     } catch (err) {
       status.textContent = `Ошибка: ${err.message}`;
     } finally {
       loading = false;
-      loadMore.disabled = false;
+      sentinelHint.textContent = "";
+      maybeLoadMore();
     }
   }
 
@@ -76,7 +92,7 @@ export function renderHome(root) {
     tabs,
     status,
     list,
-    loadMore,
+    sentinel,
   );
   load(false);
 }

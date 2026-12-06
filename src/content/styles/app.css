@@ -213,16 +213,176 @@ body {
   margin-bottom: 4px;
 }
 
+/* Футер действий карточки */
 .sx-tweet-footer {
   display: flex;
-  gap: 40px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 420px;
   margin-top: 4px;
+  position: relative;
 }
 
-.sx-counter {
+.sx-action {
   display: inline-flex;
-  gap: 6px;
   align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 9999px;
+  background: none;
   color: #536471;
   font-size: 13px;
+  cursor: pointer;
+}
+
+.sx-action:hover {
+  background: rgba(29, 155, 240, 0.1);
+  color: #1d9bf0;
+}
+
+.sx-action-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sx-counter-value {
+  font-size: 13px;
+  min-width: 1ch;
+}
+
+/* Ретвит */
+.sx-action--retweet:hover {
+  background: rgba(0, 186, 124, 0.1);
+  color: #00ba7c;
+}
+
+.sx-action--retweet.active {
+  color: #00ba7c;
+}
+
+/* Лайк */
+.sx-action--fav .sx-action-icon {
+  font-size: 17px;
+}
+
+.sx-action--fav:hover {
+  background: rgba(249, 24, 128, 0.1);
+  color: #f91880;
+}
+
+.sx-action--fav.active {
+  color: #f91880;
+}
+
+/* Закладки */
+.sx-action--bookmark.active {
+  color: #1d9bf0;
+}
+
+/* Меню «ещё» */
+.sx-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 230px;
+  padding: 4px 0;
+  background: #fff;
+  border: 1px solid #e7ecf0;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(15, 20, 25, 0.15);
+}
+
+.sx-menu-item {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+  color: #0f1419;
+  cursor: pointer;
+}
+
+.sx-menu-item:hover {
+  background: #f7f9f9;
+}
+
+/* Бесконечный скролл */
+.sx-sentinel {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #536471;
+  font-size: 14px;
+}
+
+/* Страница твита */
+.sx-back {
+  margin: 12px 0 0;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 9999px;
+  background: none;
+  color: #1d9bf0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sx-back:hover {
+  background: rgba(29, 155, 240, 0.1);
+}
+
+.sx-section-title {
+  margin: 16px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eff3f4;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sx-tweet--lead .sx-avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.sx-tweet--lead .sx-tweet-text {
+  font-size: 17px;
+}
+
+/* Тосты */
+.sx-toasts {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.sx-toast {
+  padding: 10px 18px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(15, 20, 25, 0.25);
+  transition: opacity 0.3s;
+}
+
+.sx-toast--error {
+  background: #f4212e;
+}
+
+.sx-toast--ok {
+  background: #00ba7c;
+}
+
+.sx-toast--hide {
+  opacity: 0;
 }

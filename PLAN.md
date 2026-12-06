@@ -129,18 +129,21 @@
 - [x] Git-репозиторий
 
 ### Этап 1 — Ленты
-- [ ] Карточка твита: аватар, имя, @screen_name, время, текст, медиа
+- [x] Карточка твита: аватар, имя, @screen_name, время, текст, медиа
       (фото/видео/GIF), цитирование, retweet-метка
-- [ ] Футер с кнопками и счётчиками: Ответ, Ретвит, В любимое/Убрать,
+- [x] Футер с кнопками и счётчиками: Ответ, Ретвит, В любимое/Убрать,
       Закладки; доп. меню: Подписаться/Отписаться, Заблокировать
-- [ ] Вкладки «Подписки» (HomeLatestTimeline) и «Для тебя» (HomeTimeline)
-- [ ] Бесконечный скролл (cursor-bottom), оптимистичные обновления счётчиков
-- [ ] Страница твита (TweetDetail): ледер-твит + ответы
+- [x] Вкладки «Подписки» (HomeLatestTimeline) и «Для тебя» (HomeTimeline)
+- [x] Бесконечный скролл (cursor-bottom), оптимистичные обновления счётчиков
+- [x] Страница твита (TweetDetail): ледер-твит + ответы
 
 ### Этап 2 — Действия
-- [ ] Favorite/Unfavorite, Retweet/Unretweet, Bookmark/Unbookmark
-- [ ] Follow/Unfollow (`friendships/create|cancel`), Block/Unblock
-- [ ] Подтверждение блокировки, тосты об ошибках, rate-limit handling
+- [x] Favorite/Unfavorite, Retweet/Unretweet, Bookmark/Unbookmark
+      (реализованы в рамках этапа 1)
+- [x] Follow/Unfollow (`friendships/create|cancel`), Block/Unblock
+      (реализованы в рамках этапа 1)
+- [ ] Rate-limit handling (подтверждение блокировки и тосты об ошибках
+      уже есть)
 
 ### Этап 3 — Уведомления
 - [ ] `/i/api/2/notifications/all.json` + `mentions.json`, пагинация

@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { renderHome } from "./pages/home.js";
+import { renderTweetPage } from "./pages/tweet.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -15,7 +16,33 @@ const routes = {
         h("p", { class: "sx-muted" }, "Страница уведомлений появится на этапе 3."),
       ),
   },
+  "/status/:id": {
+    render: (root, params) => renderTweetPage(root, params.id),
+  },
 };
+
+// Сопоставление пути с маршрутом: точное совпадение или шаблон с :param
+function matchRoute(path) {
+  if (routes[path]) return { route: routes[path], params: {} };
+  for (const [pattern, route] of Object.entries(routes)) {
+    if (!pattern.includes(":")) continue;
+    const patParts = pattern.split("/").filter(Boolean);
+    const pathParts = path.split("/").filter(Boolean);
+    if (patParts.length !== pathParts.length) continue;
+    const params = {};
+    let matched = true;
+    for (let i = 0; i < patParts.length; i++) {
+      if (patParts[i].startsWith(":")) {
+        params[patParts[i].slice(1)] = decodeURIComponent(pathParts[i]);
+      } else if (patParts[i] !== pathParts[i]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return { route, params };
+  }
+  return { route: routes["/"], params: {} };
+}
 
 let navigateFn = null;
 
@@ -55,11 +82,15 @@ export function mountApp() {
 
   const render = () => {
     const path = location.pathname === "/home" ? "/" : location.pathname;
-    const route = routes[path] ?? routes["/"];
+    const { route, params } = matchRoute(path);
     main.replaceChildren();
-    route.render(main);
+    route.render(main, params);
+    window.scrollTo(0, 0);
     for (const link of nav.querySelectorAll(".sx-nav-link")) {
-      link.classList.toggle("active", link.dataset.path === path);
+      const linkPath = link.dataset.path;
+      const active =
+        linkPath === "/" ? path === "/" || path === "/home" : linkPath === path;
+      link.classList.toggle("active", active);
     }
   };
 
