@@ -1,0 +1,239 @@
+# Simplified X — план проекта
+
+Хром-расширение, которое заменяет интерфейс x.com на упрощённый и удобный:
+ленты, уведомления, публикация твитов, перевод, скачивание медиа.
+
+---
+
+## 1. Результаты изучения примеров
+
+### 1.1 OldTwitter (`jgejdcdoeeabklepnkdbglgccjpdgpmf`, v1.9.12)
+
+Полная замена клиента Twitter. Архитектура:
+
+- **Блокировка оригинала**: content-script стартует в `document_start` и
+  MutationObserver'ом блокирует все `<script>` страницы (меняет `type` и
+  удаляет узлы), поэтому React-приложение X не монтируется. Расширение
+  строит собственный DOM.
+- **Аутентификация** (всё из сессии пользователя, никаких ключей):
+  - `Authorization: Bearer <публичный токен веб-клиента>` — захардкожен,
+    стабилен годами (`AAAAAAAA...ANRILg...`);
+  - `x-csrf-token` — читается из cookie `ct0` (не HttpOnly);
+  - `x-twitter-auth-type: OAuth2Session`, `credentials: "include"`.
+- **API** — внутренние эндпоинты X, запросы с того же origin:
+  - GraphQL: `/i/api/graphql/<queryId>/<Operation>?variables=...&features=...`
+    (GET для чтения, POST `{variables, queryId}` для мутаций);
+  - REST v1.1: `/i/api/1.1/...` (подписки, блоки, закладки, перевод);
+  - REST v2: `/i/api/2/notifications/all.json`.
+- **Перевод** — через собственный сервис X
+  (`/i/api/1.1/strato/.../translation/service/translateTweet`, бэкенд Google),
+  фallback на `api.x.com/1.1/translations/show.json` (Microsoft).
+  Кэш в `chrome.storage.local` на 4 часа, учёт rate-limit заголовков.
+  **Ключей не требует** — работает через сессию пользователя.
+- **declarativeNetRequest**: снимает CSP/X-Frame-Options, блокирует `sw.js`.
+-Escape hatch: `?newtwitter=true` возвращает оригинальный клиент.
+
+### 1.2 Twitter Media Downloader (`mnhplkjdinbjioeikmegofbaihlepagb`, v2.0.1)
+
+Работает поверх оригинального UI:
+
+- `capture.js` (MAIN world): перехватывает `fetch`/`XHR`, ловит GraphQL-ответы
+  ~25 эндпоинтов таймлайнов и пересылает их в изолированный content-script;
+  дополнительно парсит inline SSR-скрипты (`kind: "Result.Ok"`).
+- Content-script: кэш твитов (id → media URL), сопоставление с `<article>`
+  в DOM, инъекция кнопки «Скачать».
+- Service worker: `chrome.downloads.download({url, filename, conflictAction:
+  "uniquify"})`, отслеживание статуса через `chrome.downloads.onChanged`.
+
+**Вывод для нас**: перехват не нужен — свой клиент и так получает media URL
+(`media_url_https`, `video_info.variants[]`) из ответов API. Остаётся только
+кнопка + `chrome.downloads`.
+
+### 1.3 DeepL (`cofdbpoegempjloogbagkncekinflcnj`, v1.109.0)
+
+Универсальный переводчик страниц: свой тяжёлый бандл (1.4 MB), авторизация
+через сессию deepl.com или API-ключ. Для перевода твитов **не нужен**:
+встроенный сервис перевода X (как в OldTwitter) покрывает фичу без ключей
+и без сторонних зависимостей. DeepL можно оставить как опциональный fallback
+на будущее (требует аккаунт/ключ).
+
+---
+
+## 2. Архитектурное решение
+
+**Полная замена клиента** (подход OldTwitter), а не оверлей поверх React:
+
+- Полный контроль над интерфейсом → «упрощённый ГУИ» без борьбы с виртуальным
+  DOM X.
+- Футер твита с кнопками и счётчиками, кнопка перевода, кнопка скачивания —
+  часть наших собственных карточек.
+- Медиа-скачивание тривиально: URL уже есть в данных API.
+- Перевод — через сервис X, без ключей.
+
+Издержки: нужно самим поддерживать список queryId (хэши меняются при
+деплоях X). Митигация: единый реестр `api/queries.js` + документированный
+процесс обновления + в перспективе авто-извлечение из бандлов страницы.
+
+**Escape hatch**: `?original=true` в URL — оригинальный клиент без изменений.
+
+## 3. Стек
+
+- Manifest V3, чистый JS (ES-модули) + CSS. Без фреймворков.
+- Сборка: **esbuild** (контент-скрипт и service worker бандлятся по одному
+  файлу; CSS из импортов извлекается автоматически).
+- Хранение: `chrome.storage.local` (кэш переводов, настройки), в-memory
+  состояние UI.
+
+## 4. Структура проекта
+
+```
+├── examples/                  # референс (не в git — сторонний код)
+├── public/
+│   └── manifest.json
+├── scripts/
+│   └── build.mjs              # esbuild: dev (watch) / build
+├── src/
+│   ├── background/
+│   │   └── index.js           # service worker (скачивание, сообщения)
+│   ├── content/
+│   │   ├── index.js           # точка входа: блокировка оригинала, mount
+│   │   ├── block-original.js  # блокировка скриптов X
+│   │   ├── api/
+│   │   │   ├── client.js      # fetch-обёртка: bearer + ct0 + заголовки
+│   │   │   ├── queries.js     # реестр GraphQL queryId/operations
+│   │   │   ├── timeline.js    # HomeLatestTimeline / HomeTimeline
+│   │   │   └── parse.js       # GraphQL-ответ → модель Tweet
+│   │   ├── ui/
+│   │   │   ├── app.js         # оболочка + роутер
+│   │   │   ├── dom.js         # h()-хелпер
+│   │   │   ├── components/    # tweet-card, action-bar, composer, ...
+│   │   │   └── pages/         # home, notifications, tweet, profile
+│   │   └── styles/
+│   │       └── app.css
+│   └── shared/
+│       └── constants.js
+├── dist/                      # сборка (в gitignore)
+├── package.json
+├── PLAN.md
+└── README.md
+```
+
+## 5. Этапы
+
+### Этап 0 — Скелет (готово)
+- [x] Структура проекта, manifest V3, esbuild-сборка
+- [x] Блокировка оригинального клиента + escape hatch `?original=true`
+- [x] Оболочка с навигацией (Лента / Уведомления)
+- [x] API-клиент (bearer + ct0) и реестр запросов
+- [x] Smoke-тест: загрузка хронологической ленты «Подписки» и рендер
+- [x] Git-репозиторий
+
+### Этап 1 — Ленты
+- [ ] Карточка твита: аватар, имя, @screen_name, время, текст, медиа
+      (фото/видео/GIF), цитирование, retweet-метка
+- [ ] Футер с кнопками и счётчиками: Ответ, Ретвит, В любимое/Убрать,
+      Закладки; доп. меню: Подписаться/Отписаться, Заблокировать
+- [ ] Вкладки «Подписки» (HomeLatestTimeline) и «Для тебя» (HomeTimeline)
+- [ ] Бесконечный скролл (cursor-bottom), оптимистичные обновления счётчиков
+- [ ] Страница твита (TweetDetail): ледер-твит + ответы
+
+### Этап 2 — Действия
+- [ ] Favorite/Unfavorite, Retweet/Unretweet, Bookmark/Unbookmark
+- [ ] Follow/Unfollow (`friendships/create|cancel`), Block/Unblock
+- [ ] Подтверждение блокировки, тосты об ошибках, rate-limit handling
+
+### Этап 3 — Уведомления
+- [ ] `/i/api/2/notifications/all.json` + `mentions.json`, пагинация
+- [ ] Типы: лайк, ретвит, ответ, подписка; рендер по типу
+- [ ] Ответ и лайк прямо из уведомления
+
+### Этап 4 — Публикация твита
+- [ ] Композер (модальное окно + `/compose`): текст, счётчик 280
+- [ ] CreateTweet / CreateNoteTweet (>280 символов)
+- [ ] Ответы и цитирование (in_reply_to_tweet_id, attachment_url)
+- [ ] Загрузка медиа (media_library endpoint) — позже
+
+### Этап 5 — Перевод
+- [ ] Определение языка твита (`legacy.lang`) vs язык браузера
+- [ ] Кнопка «Перевести» в карточке при несовпадении
+- [ ] Запрос в `/i/api/1.1/strato/.../translateTweet`, fallback
+      `translations/show.json`; кэш в storage (4 ч), rate-limit
+- [ ] Замена текста на месте + кнопка «Показать оригинал»
+
+### Этап 6 — Скачивание медиа
+- [ ] Кнопка «Скачать» на медиа (фото — `?name=orig`, видео — лучший mp4
+      из `video_info.variants`, GIF — mp4-вариант)
+- [ ] `chrome.downloads.download` в папку загрузок браузера
+      (без `saveAs`), `conflictAction: "uniquify"`
+- [ ] Именование: `<screen_name>_<tweetId>_<index>.<ext>`
+- [ ] Индикация статуса (скачивается/готово/ошибка)
+
+### Этап 7 — Полировка
+- [ ] Тёмная тема, настройки (options-страница)
+- [ ] Профиль, поиск, закладки, списки
+- [ ] Авто-обновление queryId из бандлов X (или manual-процесс)
+- [ ] Горячие клавиши
+
+## 6. Справочник API (изучено в примерах)
+
+### Аутентификация
+```
+Authorization: Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA
+x-csrf-token: <cookie ct0>
+x-twitter-auth-type: OAuth2Session
+x-twitter-active-user: yes
+credentials: include
+```
+
+### GraphQL (queryId из реестра `api/queries.js`)
+| Операция | queryId | Метод |
+|---|---|---|
+| HomeLatestTimeline (Подписки) | `ZibLTUqUvOqCmyVWrey-GA` | GET |
+| HomeTimeline (Для тебя) | `k3YiLNE_MAy5J-NANLERdg` | GET |
+| TweetDetail | `KwGBbJZc6DBx8EKmyQSP7g` | GET |
+| FavoriteTweet | `lI07N6Otwv1PhnEgXILM7A` | POST |
+| UnfavoriteTweet | `ZYKSe-w7KEslx3JhSIk5LA` | POST |
+| CreateRetweet | `mbRO74GrOvSfRcJnlMapnQ` | POST |
+| DeleteRetweet | `ZyZigVsNiFO6v1dEks1eWg` | POST |
+| CreateBookmark | `aoDbu3RHznuiSkQ9aNM67Q` | POST |
+| DeleteBookmark | `Wlmlj2-xzyS1GN3a6cj-mQ` | POST |
+| CreateTweet | `zkcFc6F-RKRgWN8HUkJfZg` | POST |
+| CreateNoteTweet | `cuvrhmg0s4pGaLWV68NNnQ` | POST |
+| UserByScreenName | `sLVLhk0bGj3MVFEKTdax1w` | GET |
+| SearchTimeline | `flaR-PUMshxFWZWPNpq4zA` | GET |
+| Bookmarks | `3OjEFzT2VjX-X7w4KYBJRg` | GET |
+| Likes | `vni8vUvtZvJoIsl49VPudg` | GET |
+| UserMedia | `1dmA2m-qIsGm2XfqQtcD3A` | GET |
+
+### REST
+| Действие | Эндпоинт |
+|---|---|
+| Уведомления | `/i/api/2/notifications/all.json`, `.../mentions.json` |
+| Подписаться | `https://api.x.com/1.1/friendships/create.json` (POST `user_id=`) |
+| Отписаться | `/i/api/1.1/friendships/cancel.json` (POST `user_id=`) |
+| Заблокировать | `/i/api/1.1/blocks/create.json` (POST `user_id=`) |
+| Разблокировать | `/i/api/1.1/blocks/destroy.json` (POST `user_id=`) |
+| Перевод | `/i/api/1.1/strato/column/None/tweetId=<id>,destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet` |
+| Перевод (fallback) | `https://api.x.com/1.1/translations/show.json?id=<id>&dest=<lang>&...` |
+
+### Форма данных твита (GraphQL)
+Ответы содержат `legacy`-объекты (обратная совместимость) + новые поля:
+```
+result.legacy                      # текст, счётчики, created_at, lang, media
+result.core.user_results.result    # автор: rest_id, core.{name,screen_name},
+                                   # avatar.image_url, verification, ...
+result.quoted_status_result        # цитирование
+result.retweeted_status_result     # если это retweet
+```
+Счётчики: `legacy.favorite_count`, `legacy.retweet_count`,
+`legacy.reply_count` (для точных — `results.result.legacy.ext.*`).
+
+## 7. Риски
+
+| Риск | Митигация |
+|---|---|
+| Хэши queryId меняются при деплоях X | Реестр в одном файле; процесс обновления в README; позже — авто-извлечение |
+| Rate-limit (особенно перевод) | Учёт `x-rate-limit-*` заголовков, кэш, бэoff |
+| Изменение формы GraphQL-ответов | Парсер с фallback'ами legacy/новый формат |
+| Блокировка оригинала ломает служебные страницы | Исключения (`/i/flow/*`) + `?original=true` |
+| MV3 service worker засыпает | Состояние скачиваний восстанавливать из `chrome.downloads.search` |

@@ -1,0 +1,228 @@
+/* Simplified X — базовые стили (этап 0) */
+
+/* Скрываем оригинальный клиент X: показываем только наше приложение */
+body > :not(#sx-root) {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  color: #0f1419;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#sx-root {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Навигация */
+.sx-nav {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid #eff3f4;
+  padding: 16px 8px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.sx-logo {
+  font-size: 20px;
+  font-weight: 800;
+  padding: 8px 12px 20px;
+}
+
+.sx-nav-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 9999px;
+  color: #0f1419;
+  text-decoration: none;
+  font-size: 17px;
+}
+
+.sx-nav-link:hover {
+  background: #e7ecf0;
+}
+
+.sx-nav-link.active {
+  font-weight: 700;
+}
+
+/* Контент */
+.sx-main {
+  flex: 1;
+  max-width: 640px;
+  border-right: 1px solid #eff3f4;
+  padding: 0 16px 40px;
+}
+
+.sx-page-title {
+  font-size: 20px;
+  font-weight: 700;
+  padding: 16px 0;
+  margin: 0;
+  position: sticky;
+  top: 0;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #eff3f4;
+}
+
+.sx-muted {
+  color: #536471;
+}
+
+/* Вкладки лент */
+.sx-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid #eff3f4;
+}
+
+.sx-tab {
+  flex: 1;
+  padding: 14px 0;
+  background: none;
+  border: none;
+  font-size: 15px;
+  color: #536471;
+  cursor: pointer;
+  border-bottom: 4px solid transparent;
+}
+
+.sx-tab.active {
+  color: #0f1419;
+  font-weight: 700;
+  border-bottom-color: #1d9bf0;
+}
+
+/* Кнопки */
+.sx-button {
+  display: block;
+  margin: 16px auto;
+  padding: 10px 24px;
+  border-radius: 9999px;
+  border: 1px solid #cfd9de;
+  background: #1d9bf0;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sx-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Карточка твита */
+.sx-tweet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eff3f4;
+}
+
+.sx-retweet-label {
+  color: #536471;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sx-tweet-header {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.sx-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.sx-avatar--empty {
+  background: #cfd9de;
+}
+
+.sx-tweet-author {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sx-author-name {
+  font-weight: 700;
+}
+
+.sx-verified {
+  color: #1d9bf0;
+  font-size: 13px;
+}
+
+.sx-author-handle,
+.sx-dot,
+.sx-tweet-time {
+  color: #536471;
+}
+
+.sx-tweet-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sx-tweet-media {
+  display: flex;
+  gap: 4px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.sx-media-photo,
+.sx-media-video {
+  max-width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+.sx-tweet-quoted {
+  border: 1px solid #cfd9de;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.sx-quoted-header {
+  color: #536471;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.sx-tweet-footer {
+  display: flex;
+  gap: 40px;
+  margin-top: 4px;
+}
+
+.sx-counter {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #536471;
+  font-size: 13px;
+}
