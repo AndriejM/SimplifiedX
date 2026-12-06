@@ -78,7 +78,7 @@ function parseUserResult(ur) {
   };
 }
 
-function extractMedia(legacy) {
+export function extractMedia(legacy) {
   const items = legacy.extended_entities?.media;
   if (!Array.isArray(items)) return [];
   return items.map((m) => ({
@@ -94,6 +94,48 @@ function extractMedia(legacy) {
         }
       : null,
   }));
+}
+
+// Legacy-твит (v1.1-формат из globalObjects.tweets в ответах уведомлений)
+// → та же модель Tweet, что и из GraphQL. Формы сверены с OldTwitter.
+export function parseLegacyTweet(t, users) {
+  if (!t || !t.id_str) return null;
+  const retweeted = t.retweeted_status
+    ? parseLegacyTweet(t.retweeted_status, users)
+    : null;
+  return {
+    id: t.id_str,
+    text: t.full_text ?? t.text ?? "",
+    createdAt: t.created_at,
+    lang: t.lang,
+    favoriteCount: t.favorite_count ?? 0,
+    retweetCount: t.retweet_count ?? 0,
+    replyCount: t.reply_count ?? 0,
+    favorited: !!t.favorited,
+    retweeted: !!t.retweeted,
+    bookmarked: false,
+    user: legacyUser(users?.[t.user_id_str]),
+    media: extractMedia(t),
+    quoted: t.quoted_status
+      ? parseLegacyTweet(t.quoted_status, users)
+      : null,
+    retweetedStatus: retweeted,
+    isRetweet: !!retweeted,
+  };
+}
+
+// Legacy-пользователь (globalObjects.users) → та же модель, что parseUserResult
+export function legacyUser(u) {
+  if (!u || typeof u !== "object") return null;
+  return {
+    id: u.id_str,
+    name: u.name ?? "",
+    screenName: u.screen_name ?? "",
+    avatarUrl: u.profile_image_url_https,
+    verified: !!(u.verified || u.is_blue_verified),
+    following: u.following,
+    followedBy: u.followed_by,
+  };
 }
 
 // Лучшее видео из вариантов (для скачивания и плеера)

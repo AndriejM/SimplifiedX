@@ -1,6 +1,7 @@
 import { h } from "./dom.js";
 import { renderHome } from "./pages/home.js";
 import { renderTweetPage } from "./pages/tweet.js";
+import { renderNotifications } from "./pages/notifications.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -9,13 +10,7 @@ import { renderTweetPage } from "./pages/tweet.js";
 const routes = {
   "/": { render: renderHome },
   "/home": { render: renderHome },
-  "/notifications": {
-    render: (root) =>
-      root.append(
-        h("h1", { class: "sx-page-title" }, "Уведомления"),
-        h("p", { class: "sx-muted" }, "Страница уведомлений появится на этапе 3."),
-      ),
-  },
+  "/notifications": { render: renderNotifications },
   "/status/:id": {
     render: (root, params) => renderTweetPage(root, params.id),
   },

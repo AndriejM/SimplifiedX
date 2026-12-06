@@ -145,10 +145,15 @@
 - [ ] Rate-limit handling (подтверждение блокировки и тосты об ошибках
       уже есть)
 
-### Этап 3 — Уведомления
-- [ ] `/i/api/2/notifications/all.json` + `mentions.json`, пагинация
-- [ ] Типы: лайк, ретвит, ответ, подписка; рендер по типу
-- [ ] Ответ и лайк прямо из уведомления
+### Этап 3 — Уведомления (готово)
+- [x] `/i/api/2/notifications/all.json` + `mentions.json`, пагинация
+      (cursor-top/bottom; mark-as-read через `all/last_seen_cursor.json`)
+- [x] Типы: лайк, ретвит, ответ, подписка + прочие (тип из `template.type`,
+      fallback — `icon.id`); подсветка непрочитанных
+      (`markEntriesUnreadGreaterThanSortIndex.sortIndex`)
+- [x] Ответ и лайк прямо из уведомления: «Ответить» открывает ветку
+      (инлайн-композер — этап 4), «Лайк» — оптимистичный favorite
+      целевого твита
 
 ### Этап 4 — Публикация твита
 - [ ] Композер (модальное окно + `/compose`): текст, счётчик 280
@@ -230,6 +235,25 @@ result.retweeted_status_result     # если это retweet
 ```
 Счётчики: `legacy.favorite_count`, `legacy.retweet_count`,
 `legacy.reply_count` (для точных — `results.result.legacy.ext.*`).
+
+### Форма данных уведомлений (REST v2)
+```
+timeline.instructions[]:
+  { addEntries: { entries: [...] } }        # entries лежат ВЛОЖЕННО
+  { markEntriesUnreadGreaterThanSortIndex: { sortIndex } }  # граница unread
+entries:
+  cursor-top-* / cursor-bottom-*            # content.operation.cursor.value
+  notification-*                            # item.content.notification.id →
+                                            # globalObjects.notifications[id]
+globalObjects.notifications[id]:
+  template.type                             # like/retweet/follow/reply/mention/...
+  template.aggregateUserActionsV1.fromUsers[].user.id   # акторы
+  template.aggregateUserActionsV1.targetObjects[].tweet.id  # целевой твит
+  message.text (с <a>-разметкой), icon.id, created_at (мс)
+globalObjects.tweets / .users               # legacy v1.1 (tweet_mode=extended)
+```
+Legacy-твиты парсятся `parseLegacyTweet()` в `api/parse.js` в ту же модель
+Tweet, что и GraphQL-твиты.
 
 ## 7. Риски
 
