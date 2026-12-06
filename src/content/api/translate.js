@@ -1,4 +1,5 @@
 import { apiGet } from "./client.js";
+import { t } from "../../shared/i18n.js";
 
 // Перевод твитов (этап 5) — через собственные сервисы X, без ключей:
 //
@@ -79,7 +80,9 @@ export async function translateTweet(id) {
       throw (
         primaryError ??
         new Error(
-          `Перевод временно недоступен (rate-limit до ${new Date(limitUntil).toLocaleTimeString()})`,
+          t("translate.unavailable", {
+            time: new Date(limitUntil).toLocaleTimeString(),
+          }),
         )
       );
     }
@@ -90,7 +93,7 @@ export async function translateTweet(id) {
     sourceLang: data.sourceLanguage ?? data.translated_lang ?? null,
     targetLang: browserLang(),
   };
-  if (!out.text) throw new Error("Перевод не получен");
+  if (!out.text) throw new Error(t("translate.notReceived"));
 
   await cacheSet(id, out);
   return out;

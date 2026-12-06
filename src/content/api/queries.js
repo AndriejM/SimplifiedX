@@ -46,12 +46,27 @@ export const Q = {
   // Текущий пользователь. Требует две переменные Relay-провайдеров
   // (см. user.js) — без них 422. verify_credentials (REST) для веб-сессии = 404.
   viewer: { id: "HcYiSYyoBzhBjXZILa031w", name: "viewerQuery" },
+  // UserByScreenName — НОВАЯ схема (декабрь 2026): queryId валиден, но требует
+  // переменные screenName (camelCase) + withIdentity + 2 Relay-провайдера
+  // (см. profile.js). Без них 422 «must be defined». Ответ по новому пути
+  // data.user_result_by_screen_name.result. Старые queryId (sLVLhk0bGj3MVFEKTdax1w
+  // и др.) отвечают 200 со СТАРОЙ формой (data.user.result, legacy.*) — могут
+  // отвалиться в любой момент, поэтому используем текущий.
   userByScreenName: { id: "q_Fp7aw0NeAi6XWtDrMRTQ", name: "UserByScreenName" },
   userByRestId: { id: "Bbaot8ySMtJD7K2t01gW7A", name: "UserByRestId" },
   userMedia: { id: "1dmA2m-qIsGm2XfqQtcD3A", name: "UserMedia" },
+  // Твиты пользователя (вкладка «Твиты» профиля). Ответ:
+  // data.user.result.timeline_v2.timeline.instructions (парсится общим
+  // extractTimelineEntries). queryId добавлен из референса OldTwitter 1.9.12.
+  userTweets: { id: "VgitpdpNZ-RUIp5D1Z_D-A", name: "UserTweets" },
 
   // Списки/лайки/закладки
   likes: { id: "vni8vUvtZvJoIsl49VPudg", name: "Likes" },
   bookmarks: { id: "3OjEFzT2VjX-X7w4KYBJRg", name: "Bookmarks" },
   searchTimeline: { id: "flaR-PUMshxFWZWPNpq4zA", name: "SearchTimeline" },
+  // Списки (этап 7). queryId из референса OldTwitter 1.9.12 (тот же источник,
+  // что и у SearchTimeline, который проверен живьём 2026-12). Отправляются
+  // через graphqlRead (GET→POST fallback): X переводит часть чтений на POST.
+  listManagementTimeline: { id: "cl2dF-zeGiLvZDsMGZhL4g", name: "ListsManagementPageTimeline" },
+  listLatestTweetsTimeline: { id: "2Vjeyo_L0nizAUhHe3fKyA", name: "ListLatestTweetsTimeline" },
 };

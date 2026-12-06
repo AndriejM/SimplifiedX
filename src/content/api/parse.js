@@ -11,6 +11,7 @@ export function extractTimelineEntries(data) {
     data?.data?.home?.home_timeline_urt?.timeline?.instructions ??
     data?.data?.user?.result?.timeline_v2?.timeline?.instructions ??
     data?.data?.user?.result?.timeline?.instructions ??
+    data?.data?.bookmark_timeline_v2?.timeline?.instructions ??
     data?.data?.tweet_result_by_rest_id_result?.result?.timeline?.instructions;
 
   if (!Array.isArray(instructions)) return { tweets: [], cursorBottom: undefined };
@@ -64,7 +65,7 @@ export function parseTweetResult(result) {
   };
 }
 
-function parseUserResult(ur) {
+export function parseUserResult(ur) {
   if (!ur || typeof ur !== "object") return null;
   const legacy = ur.legacy ?? {};
   return {
@@ -73,6 +74,7 @@ function parseUserResult(ur) {
     screenName: legacy.screen_name ?? ur.core?.screen_name ?? "",
     avatarUrl: legacy.profile_image_url_https ?? ur.avatar?.image_url,
     verified: !!(legacy.verified || ur.is_blue_verified || ur.verification?.verified),
+    description: legacy.description ?? "",
     following: legacy.following ?? ur.relationship_perspectives?.following,
     followedBy: legacy.followed_by ?? ur.relationship_perspectives?.followed_by,
   };

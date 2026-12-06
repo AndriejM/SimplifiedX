@@ -1,5 +1,6 @@
 import { graphqlGet } from "./client.js";
 import { Q } from "./queries.js";
+import { t } from "../../shared/i18n.js";
 
 // Текущий пользователь (аватар/имя в композере и других местах).
 //
@@ -24,7 +25,7 @@ export async function getCurrentUser() {
       "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider": true,
     });
     const result = body?.data?.viewer?.user_results?.result;
-    if (!result) throw new Error("viewerQuery: данные пользователя не получены");
+    if (!result) throw new Error(t("api.userNotFound"));
     cached = {
       id: result.rest_id ?? null,
       name: result.core?.name ?? null,

@@ -1,6 +1,7 @@
 import { graphqlPost } from "./client.js";
 import { Q } from "./queries.js";
 import { parseTweetResult } from "./parse.js";
+import { t } from "../../shared/i18n.js";
 
 // Публикация твитов (этап 4).
 //
@@ -76,7 +77,7 @@ function charWeight(cp) {
 // Возвращает модель Tweet созданного твита (parseTweetResult).
 export async function createTweet({ text, replyTo = null, quoteUrl = null } = {}) {
   const trimmed = (text ?? "").trim();
-  if (!trimmed) throw new Error("Твит не может быть пустым");
+  if (!trimmed) throw new Error(t("compose.emptyError"));
 
   const variables = {
     tweet_text: trimmed,
@@ -121,7 +122,7 @@ export async function createTweet({ text, replyTo = null, quoteUrl = null } = {}
 // общий поиск tweet_results.result.
 function extractCreatedTweet(data) {
   const d = data?.data;
-  if (!d) throw new Error("Пустой ответ API при публикации");
+  if (!d) throw new Error(t("compose.emptyResponse"));
 
   for (const key of ["create_tweet", "notetweet_create"]) {
     const tr = d[key]?.tweet_results;
@@ -132,7 +133,7 @@ function extractCreatedTweet(data) {
   const result = findTweetResult(d);
   if (result) return parseTweetResult(result);
 
-  throw new Error("Неожиданный ответ API при публикации");
+  throw new Error(t("compose.unexpectedResponse"));
 }
 
 function findTweetResult(obj, depth = 0) {
