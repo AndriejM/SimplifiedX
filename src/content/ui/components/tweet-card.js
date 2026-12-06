@@ -3,6 +3,7 @@ import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
 import { openComposer } from "./composer.js";
+import { downloadButton } from "./download-button.js";
 import { translateTweet, browserLang } from "../../api/translate.js";
 import { replyIcon, retweetIcon, heartIcon, bookmarkIcon } from "../icons.js";
 import {
@@ -105,15 +106,24 @@ export function tweetCard(tweet, { lead = false } = {}) {
     ? h(
         "div",
         { class: "sx-tweet-media" },
-        ...inner.media.map((m) =>
-          m.type === "photo"
-            ? h("img", { class: "sx-media-photo", src: m.url, alt: m.altText ?? "" })
-            : h("video", {
-                class: "sx-media-video",
-                src: bestVideoUrl(m) ?? m.url,
-                controls: true,
-                muted: true,
-              }),
+        ...inner.media.map((m, i) =>
+          h(
+            "div",
+            { class: "sx-media-item" },
+            m.type === "photo"
+              ? h("img", {
+                  class: "sx-media-photo",
+                  src: m.url,
+                  alt: m.altText ?? "",
+                })
+              : h("video", {
+                  class: "sx-media-video",
+                  src: bestVideoUrl(m) ?? m.url,
+                  controls: true,
+                  muted: true,
+                }),
+            downloadButton(inner.id, user, i, m),
+          ),
         ),
       )
     : null;

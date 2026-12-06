@@ -3,6 +3,7 @@ import { renderHome } from "./pages/home.js";
 import { renderTweetPage } from "./pages/tweet.js";
 import { renderNotifications } from "./pages/notifications.js";
 import { openComposer } from "./components/composer.js";
+import { syncActiveDownloads } from "../downloads.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -104,4 +105,7 @@ export function mountApp() {
 
   window.addEventListener("popstate", render);
   render();
+  // Скачивание, начавшееся до перезагрузки страницы, должно снова
+  // показаться «идущим» на соответствующих кнопках (этап 6).
+  syncActiveDownloads();
 }
