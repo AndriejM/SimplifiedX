@@ -1,4 +1,5 @@
 import { h } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { notificationCard } from "../components/notification-card.js";
 import { getNotifications, markNotificationsRead } from "../../api/notifications.js";
 
@@ -9,8 +10,8 @@ import { getNotifications, markNotificationsRead } from "../../api/notifications
 // (last_seen_cursor.json) и снимаем подсветку непрочитанных.
 
 const TABS = {
-  all: { label: "Все", onlyMentions: false },
-  mentions: { label: "Упоминания", onlyMentions: true },
+  all: { labelKey: "notifications.all", onlyMentions: false },
+  mentions: { labelKey: "notifications.mentions", onlyMentions: true },
 };
 
 export function renderNotifications(root) {
@@ -62,7 +63,7 @@ export function renderNotifications(root) {
               load(false);
             },
           },
-          tab.label,
+          t(tab.labelKey),
         ),
       ),
     );
@@ -74,8 +75,8 @@ export function renderNotifications(root) {
     if (append && loading) return;
     const gen = ++generation;
     loading = true;
-    sentinelHint.textContent = append ? "Загрузка..." : "";
-    status.textContent = append ? "" : "Загрузка уведомлений...";
+    sentinelHint.textContent = append ? t("common.loading") : "";
+    status.textContent = append ? "" : t("notifications.loading");
     try {
       const { notifications, cursorTop, cursorBottom } =
         await getNotifications(cursor, {
@@ -85,7 +86,7 @@ export function renderNotifications(root) {
       cursor = cursorBottom;
       if (!append) list.replaceChildren();
       list.append(...notifications.map(notificationCard));
-      status.textContent = notifications.length ? "" : "Уведомлений нет";
+      status.textContent = notifications.length ? "" : t("notifications.none");
 
       // Первая страница «Всех» — отмечаем прочитанными
       if (!append && activeTab === "all" && cursorTop) {
@@ -93,7 +94,7 @@ export function renderNotifications(root) {
       }
     } catch (err) {
       if (gen !== generation) return;
-      status.textContent = `Ошибка: ${err.message}`;
+      status.textContent = t("common.error", { message: err.message });
     } finally {
       if (gen === generation) {
         loading = false;
@@ -119,7 +120,7 @@ export function renderNotifications(root) {
 
   renderTabs();
   root.append(
-    h("h1", { class: "sx-page-title" }, "Уведомления"),
+    h("h1", { class: "sx-page-title" }, t("notifications.title")),
     tabs,
     status,
     list,

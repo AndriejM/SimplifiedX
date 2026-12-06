@@ -1,4 +1,5 @@
 import { h, relativeTime } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
 import { openComposer } from "./composer.js";
@@ -104,7 +105,7 @@ function actionRow(n) {
       "button",
       {
         class: "sx-notification-action",
-        title: "Ответить",
+        title: t("action.reply"),
         onClick: (e) => {
           e.stopPropagation();
           openComposer({
@@ -121,7 +122,7 @@ function actionRow(n) {
         },
       },
       replyIcon(),
-      h("span", {}, "Ответить"),
+      h("span", {}, t("action.reply")),
     ),
     likeButton(n.tweet),
   );
@@ -146,7 +147,7 @@ function likeButton(tweet) {
     const delta = liked !== tweet.favorited ? (liked ? 1 : -1) : 0;
     value.textContent = String(Math.max(0, tweet.favoriteCount + delta));
     btn.classList.toggle("active", liked);
-    btn.title = liked ? "Убрать лайк" : "Лайк в ответ";
+    btn.title = liked ? t("action.unlike") : t("action.like");
   };
   sync();
 

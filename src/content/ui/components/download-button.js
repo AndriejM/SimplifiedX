@@ -1,4 +1,5 @@
 import { h } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { toast } from "../toast.js";
 import { downloadIcon, checkIcon } from "../icons.js";
 import {
@@ -23,7 +24,7 @@ export function downloadButton(tweetId, user, index, media) {
     "button",
     {
       class: "sx-media-download",
-      title: "Скачать",
+      title: t("download.title"),
       onClick: (e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -42,17 +43,17 @@ export function downloadButton(tweetId, user, index, media) {
     btn.disabled = next === "busy";
     btn.title =
       next === "busy"
-        ? "Скачивается…"
+        ? t("download.downloading")
         : next === "done"
-          ? "Скачано"
+          ? t("download.done")
           : next === "error"
-            ? "Ошибка скачивания"
-            : "Скачать";
+            ? t("download.error")
+            : t("download.title");
     if (next === "done" || next === "error") {
       // Короткая индикация результата, затем возврат в idle
       btn.replaceChildren(next === "done" ? checkIcon() : downloadIcon());
       if (next === "error") {
-        toast(`Скачивание не удалось: ${error ?? "неизвестная ошибка"}`);
+        toast(t("download.failed", { error: error ?? t("common.unknownError") }));
       }
       resetTimer = setTimeout(() => {
         btn.replaceChildren(downloadIcon());
@@ -69,11 +70,11 @@ export function downloadButton(tweetId, user, index, media) {
         url: mediaDownloadUrl(media),
         filename,
       });
-      if (!res?.ok) throw new Error(res?.error ?? "неизвестная ошибка");
+      if (!res?.ok) throw new Error(res?.error ?? t("common.unknownError"));
       // Дальше статус придёт сообщением download-status из фона
     } catch (err) {
       setState("idle");
-      toast(`Не удалось начать скачивание: ${err.message}`);
+      toast(t("download.startFailed", { error: err.message }));
     }
   }
 

@@ -1,4 +1,5 @@
 import { h, formatCount, relativeTime } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
@@ -63,7 +64,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
       h(
         "button",
         { class: "sx-translate-btn", onClick: doTranslate },
-        `Перевести с ${tweetLang}`,
+        t("tweet.translateFrom", { lang: tweetLang }),
       ),
     );
   }
@@ -72,7 +73,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
     const btn = translateBar.querySelector("button");
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "Переводим...";
+      btn.textContent = t("tweet.translating");
     }
     try {
       const res = await translateTweet(inner.id);
@@ -81,12 +82,12 @@ export function tweetCard(tweet, { lead = false } = {}) {
         h(
           "span",
           { class: "sx-translate-info" },
-          `Переведено с ${res.sourceLang ?? tweetLang}`,
+          t("tweet.translatedFrom", { lang: res.sourceLang ?? tweetLang }),
         ),
         h(
           "button",
           { class: "sx-translate-btn", onClick: restoreOriginal },
-          "Показать оригинал",
+          t("tweet.showOriginal"),
         ),
       );
     } catch (err) {
@@ -153,7 +154,9 @@ export function tweetCard(tweet, { lead = false } = {}) {
       ? h(
           "div",
           { class: "sx-retweet-label" },
-          `${tweet.user?.name ?? "Кто-то"} ретвитнул(а)`,
+          t("tweet.retweetedBy", {
+            name: tweet.user?.name ?? t("tweet.someone"),
+          }),
         )
       : null,
     header,
@@ -182,7 +185,7 @@ function actionBar(tweet) {
     "button",
     {
       class: "sx-action",
-      title: "Ответить",
+      title: t("action.reply"),
       onClick: () =>
         openComposer({
           replyTo: tweet.id,
@@ -225,12 +228,12 @@ function actionBar(tweet) {
   function sync() {
     rtValue.textContent = formatCount(tweet.retweetCount);
     rtBtn.classList.toggle("active", tweet.retweeted);
-    rtBtn.title = tweet.retweeted ? "Убрать ретвит" : "Ретвит";
+    rtBtn.title = tweet.retweeted ? t("action.unretweet") : t("action.retweet");
     favValue.textContent = formatCount(tweet.favoriteCount);
     favBtn.classList.toggle("active", tweet.favorited);
-    favBtn.title = tweet.favorited ? "Убрать из избранного" : "Нравится";
+    favBtn.title = tweet.favorited ? t("action.unlike") : t("action.like");
     bkBtn.classList.toggle("active", tweet.bookmarked);
-    bkBtn.title = tweet.bookmarked ? "Убрать из закладок" : "В закладки";
+    bkBtn.title = tweet.bookmarked ? t("action.unbookmark") : t("action.bookmark");
   }
   sync();
 
@@ -313,7 +316,7 @@ function moreMenu(tweet) {
     "button",
     {
       class: "sx-action sx-action--more",
-      title: "Ещё",
+      title: t("action.more"),
       text: "⋯",
       onClick: (e) => {
         e.stopPropagation();
@@ -355,21 +358,21 @@ function moreMenu(tweet) {
 
   function renderItems() {
     if (!user.id) {
-      menu.replaceChildren(item("Нет действий", () => {}));
+      menu.replaceChildren(item(t("action.noActions"), () => {}));
       return;
     }
     menu.replaceChildren(
-      item("Цитировать", quoteTweet),
+      item(t("action.quote"), quoteTweet),
       item(
         state.following
-          ? `Отписаться от @${user.screenName}`
-          : `Подписаться на @${user.screenName}`,
+          ? t("action.unfollow", { user: user.screenName })
+          : t("action.follow", { user: user.screenName }),
         toggleFollow,
       ),
       item(
         state.blocked
-          ? `Разблокировать @${user.screenName}`
-          : `Заблокировать @${user.screenName}`,
+          ? t("action.unblock", { user: user.screenName })
+          : t("action.block", { user: user.screenName }),
         toggleBlock,
       ),
     );
@@ -383,7 +386,10 @@ function moreMenu(tweet) {
   }
 
   async function toggleFollow() {
-    if (state.following && !confirm(`Отписаться от @${user.screenName}?`)) {
+    if (
+      state.following &&
+      !confirm(t("action.confirmUnfollow", { user: user.screenName }))
+    ) {
       return;
     }
     state.following = !state.following;
@@ -392,7 +398,7 @@ function moreMenu(tweet) {
       await (state.following
         ? followUser(user.screenName)
         : unfollowUser(user.screenName));
-      toast(state.following ? "Вы подписались" : "Вы отписались", {
+      toast(state.following ? t("toast.followed") : t("toast.unfollowed"), {
         type: "ok",
       });
     } catch (err) {
@@ -405,9 +411,7 @@ function moreMenu(tweet) {
   async function toggleBlock() {
     if (
       !state.blocked &&
-      !confirm(
-        `Заблокировать @${user.screenName}? Пользователь не сможет подписаться на вас и смотреть ваши твиты.`,
-      )
+      !confirm(t("action.confirmBlock", { user: user.screenName }))
     ) {
       return;
     }
@@ -416,7 +420,7 @@ function moreMenu(tweet) {
       await (state.blocked
         ? blockUser(user.id)
         : unblockUser(user.id));
-      toast(state.blocked ? "Пользователь заблокирован" : "Пользователь разблокирован", {
+      toast(state.blocked ? t("toast.blocked") : t("toast.unblocked"), {
         type: "ok",
       });
     } catch (err) {

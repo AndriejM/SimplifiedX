@@ -1,4 +1,5 @@
 import { h } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { tweetCard } from "../components/tweet-card.js";
 import { getTweetDetail } from "../../api/tweet.js";
 import { navigate } from "../app.js";
@@ -11,30 +12,30 @@ export function renderTweetPage(root, tweetId) {
   let loading = false;
   let totalReplies = 0;
 
-  const status = h("p", { class: "sx-status sx-muted" }, "Загрузка...");
+  const status = h("p", { class: "sx-status sx-muted" }, t("common.loading"));
   const back = h(
     "button",
     {
       class: "sx-back",
       onClick: () => (history.length > 1 ? history.back() : navigate("/")),
     },
-    "← Назад",
+    t("tweet.back"),
   );
   const lead = h("div", { class: "sx-tweet-lead" });
-  const repliesTitle = h("h2", { class: "sx-section-title", hidden: true }, "Ответы");
-  const noReplies = h("p", { class: "sx-muted", hidden: true }, "Ответов нет");
+  const repliesTitle = h("h2", { class: "sx-section-title", hidden: true }, t("tweet.replies"));
+  const noReplies = h("p", { class: "sx-muted", hidden: true }, t("tweet.noReplies"));
   const replies = h("div", { class: "sx-tweet-list" });
   const loadMore = h(
     "button",
     { class: "sx-button", hidden: true, onClick: () => loadReplies(true) },
-    "Показать ещё ответы",
+    t("tweet.showMoreReplies"),
   );
 
   async function loadReplies(append) {
     if (loading) return;
     loading = true;
     loadMore.disabled = true;
-    if (!append) status.textContent = "Загрузка...";
+    if (!append) status.textContent = t("common.loading");
     try {
       const { tweet, replies: newReplies, cursorBottom } = await getTweetDetail(
         tweetId,
@@ -42,7 +43,7 @@ export function renderTweetPage(root, tweetId) {
       );
       if (!append) {
         if (!tweet) {
-          status.textContent = "Твит не найден";
+          status.textContent = t("tweet.notFound");
           return;
         }
         lead.replaceChildren(tweetCard(tweet, { lead: true }));
@@ -51,7 +52,7 @@ export function renderTweetPage(root, tweetId) {
       cursor = cursorBottom;
       if (newReplies.length) {
         totalReplies += newReplies.length;
-        replies.append(...newReplies.map((t) => tweetCard(t)));
+        replies.append(...newReplies.map((t2) => tweetCard(t2)));
         repliesTitle.hidden = false;
         noReplies.hidden = true;
       } else if (!append) {
@@ -64,7 +65,7 @@ export function renderTweetPage(root, tweetId) {
         !cursorBottom || (totalReplies === 0 && (tweet?.replyCount ?? 0) === 0);
     } catch (err) {
       status.hidden = false;
-      status.textContent = `Ошибка: ${err.message}`;
+      status.textContent = t("common.error", { message: err.message });
     } finally {
       loading = false;
       loadMore.disabled = false;

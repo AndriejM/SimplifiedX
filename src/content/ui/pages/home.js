@@ -1,4 +1,5 @@
 import { h } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { tweetCard } from "../components/tweet-card.js";
 import { getFollowingTimeline, getForYouTimeline } from "../../api/timeline.js";
 
@@ -6,8 +7,8 @@ import { getFollowingTimeline, getForYouTimeline } from "../../api/timeline.js";
 // бесконечный скролл по cursor-bottom.
 
 const FEEDS = {
-  following: { label: "Подписки", load: getFollowingTimeline },
-  forYou: { label: "Для тебя", load: getForYouTimeline },
+  following: { labelKey: "home.following", load: getFollowingTimeline },
+  forYou: { labelKey: "home.forYou", load: getForYouTimeline },
 };
 
 export function renderHome(root) {
@@ -62,7 +63,7 @@ export function renderHome(root) {
               load(false);
             },
           },
-          feed.label,
+          t(feed.labelKey),
         ),
       ),
     );
@@ -74,8 +75,8 @@ export function renderHome(root) {
     if (append && loading) return;
     const gen = ++generation;
     loading = true;
-    sentinelHint.textContent = append ? "Загрузка..." : "";
-    status.textContent = append ? "" : "Загрузка ленты...";
+    sentinelHint.textContent = append ? t("common.loading") : "";
+    status.textContent = append ? "" : t("home.loadingFeed");
     try {
       const { tweets, cursorBottom } = await FEEDS[activeFeed].load(cursor);
       if (gen !== generation) return; // устаревший ответ — отбрасываем
@@ -83,11 +84,11 @@ export function renderHome(root) {
       if (!append) list.replaceChildren();
       list.append(...tweets.map(tweetCard));
       status.textContent = tweets.length
-        ? `Показано твитов: ${list.children.length}`
-        : "Твитов нет";
+        ? t("home.shownCount", { count: list.children.length })
+        : t("home.noTweets");
     } catch (err) {
       if (gen !== generation) return;
-      status.textContent = `Ошибка: ${err.message}`;
+      status.textContent = t("common.error", { message: err.message });
     } finally {
       if (gen === generation) {
         loading = false;
@@ -99,7 +100,7 @@ export function renderHome(root) {
 
   renderTabs();
   root.append(
-    h("h1", { class: "sx-page-title" }, "Лента"),
+    h("h1", { class: "sx-page-title" }, t("home.title")),
     tabs,
     status,
     list,

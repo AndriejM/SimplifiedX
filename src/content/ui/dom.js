@@ -1,3 +1,5 @@
+import { t } from "../../shared/i18n.js";
+
 // Минимальный hyperscript-хелпер: h("div", {class, onClick}, ...children)
 
 export function h(tag, attrs = {}, ...children) {
@@ -36,12 +38,12 @@ export function relativeTime(createdAt) {
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return "";
   const diffSec = Math.max(1, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 60) return `${diffSec}с`;
+  if (diffSec < 60) return `${diffSec}${t("time.sec")}`;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}м`;
+  if (diffMin < 60) return `${diffMin}${t("time.min")}`;
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}ч`;
+  if (diffHours < 24) return `${diffHours}${t("time.hour")}`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays}д`;
+  if (diffDays < 7) return `${diffDays}${t("time.day")}`;
   return date.toLocaleDateString();
 }

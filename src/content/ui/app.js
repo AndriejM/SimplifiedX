@@ -1,22 +1,55 @@
 import { h } from "./dom.js";
+import { t } from "../../shared/i18n.js";
 import { renderHome } from "./pages/home.js";
 import { renderTweetPage } from "./pages/tweet.js";
 import { renderNotifications } from "./pages/notifications.js";
+import { renderBookmarks } from "./pages/bookmarks.js";
+import { renderSearch } from "./pages/search.js";
+import { renderProfile } from "./pages/profile.js";
+import { renderLists } from "./pages/lists.js";
+import { renderListDetail } from "./pages/list-detail.js";
+import { renderSettings } from "./pages/settings.js";
 import { openComposer } from "./components/composer.js";
 import { syncActiveDownloads } from "../downloads.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
 // ссылки перехватываются, history.pushState + перерисовка.
+//
+// Кеш страниц (keep-alive): каждая страница рендерится в собственный
+// контейнер, который запоминается вместе с позицией скролла. При возврате
+// контейнер просто возвращается в DOM — без повторного запроса и спиннера.
+// Записи живут PAGE_CACHE_TTL_MS, затем страница перерисовывается заново
+// (свежесть); общее число записей ограничено PAGE_CACHE_MAX (вытеснение
+// давно не посещавшихся).
 
 const routes = {
   "/": { render: renderHome },
   "/home": { render: renderHome },
   "/notifications": { render: renderNotifications },
+  "/bookmarks": { render: renderBookmarks },
+  "/search": { render: renderSearch },
+  "/lists": { render: renderLists },
+  "/lists/:id": {
+    render: (root, params) => renderListDetail(root, params),
+  },
+  "/settings": { render: renderSettings },
   "/status/:id": {
     render: (root, params) => renderTweetPage(root, params.id),
   },
+  "/user/:screenName": {
+    render: (root, params) => renderProfile(root, params),
+  },
 };
+
+// Сколько времени запись кеша считается свежей (иначе — перерисовка)
+const PAGE_CACHE_TTL_MS = 5 * 60 * 1000;
+// Максимум хранимых страниц (вытесняем давно не посещавшиеся)
+const PAGE_CACHE_MAX = 30;
+
+// key (путь) -> { container, scrollY, at }
+const pageCache = new Map();
+let activeKey = null;
 
 // Сопоставление пути с маршрутом: точное совпадение или шаблон с :param
 function matchRoute(path) {
@@ -42,15 +75,41 @@ function matchRoute(path) {
 }
 
 let navigateFn = null;
+let rerenderFn = null;
+let popstateHandler = null;
 
 export function navigate(path) {
   navigateFn?.(path);
 }
 
+// Инвалидация кеша страниц (например, после публикации твита: лента
+// должна показать новый твит). Если среди сброшенных страниц есть
+// активная — она перерисовывается заново (с свежим запросом).
+export function invalidatePages(paths) {
+  let activeInvalidated = false;
+  for (const path of paths) {
+    if (pageCache.delete(path) && path === activeKey) activeInvalidated = true;
+  }
+  if (activeInvalidated) {
+    // Снимаем activeKey, иначе render() выйдет по раннему возврату
+    // «та же страница — ничего не делаем»
+    activeKey = null;
+    rerenderFn?.();
+  }
+}
+
 export function mountApp() {
+  // Повторный монтаж (смена языка) — убираем предыдущую оболочку и её
+  // слушатель popstate, иначе их накопилось бы несколько. Кеш страниц
+  // сбрасываем: контейнеры старой оболочки уже удалены из DOM.
+  document.getElementById("sx-root")?.remove();
+  if (popstateHandler) window.removeEventListener("popstate", popstateHandler);
+  pageCache.clear();
+  activeKey = null;
+
   const root = h("div", { id: "sx-root" });
 
-  const navLink = (path, label) =>
+  const navLink = (path, labelKey) =>
     h(
       "a",
       {
@@ -62,13 +121,13 @@ export function mountApp() {
           navigate(path);
         },
       },
-      label,
+      t(labelKey),
     );
 
   const composeBtn = h(
     "button",
     { class: "sx-compose-btn", onClick: () => openComposer({}) },
-    "Написать",
+    t("composer.button"),
   );
 
   const nav = h(
@@ -76,36 +135,102 @@ export function mountApp() {
     { class: "sx-nav" },
     h("div", { class: "sx-logo" }, "Simplified X"),
     composeBtn,
-    navLink("/", "Лента"),
-    navLink("/notifications", "Уведомления"),
+    navLink("/", "nav.feed"),
+    navLink("/notifications", "nav.notifications"),
+    navLink("/bookmarks", "nav.bookmarks"),
+    navLink("/lists", "nav.lists"),
+    navLink("/search", "nav.search"),
+    navLink("/settings", "nav.settings"),
   );
 
   const main = h("main", { class: "sx-main" });
   root.append(nav, main);
   document.body.append(root);
 
-  const render = () => {
-    const path = location.pathname === "/home" ? "/" : location.pathname;
-    const { route, params } = matchRoute(path);
-    main.replaceChildren();
-    route.render(main, params);
-    window.scrollTo(0, 0);
+  const updateNav = (path) => {
     for (const link of nav.querySelectorAll(".sx-nav-link")) {
       const linkPath = link.dataset.path;
       const active =
-        linkPath === "/" ? path === "/" || path === "/home" : linkPath === path;
+        linkPath === "/"
+          ? path === "/" || path === "/home"
+          : // точное совпадение или подстраница (напр. /lists/:id → «Списки»)
+            linkPath === path || path.startsWith(linkPath + "/");
       link.classList.toggle("active", active);
     }
   };
 
+  const render = () => {
+    const path = location.pathname === "/home" ? "/" : location.pathname;
+    const { route, params } = matchRoute(path);
+    // Ключ кеша включает query string: разные запросы поиска — разные
+    // страницы (иначе /search?q=cat и /search?q=dog делили бы одну запись).
+    // Для остальных страниц search пуст, ключ совпадает с путём.
+    const key = location.search ? path + location.search : path;
+
+    // Та же страница — ничего не перерисовываем (keep-alive)
+    if (key === activeKey) {
+      updateNav(path);
+      return;
+    }
+
+    // Сохраняем скролл уходящей страницы
+    if (activeKey !== null) {
+      const entry = pageCache.get(activeKey);
+      if (entry) entry.scrollY = window.scrollY;
+    }
+
+    const entry = pageCache.get(key);
+    const fresh = entry && Date.now() - entry.at < PAGE_CACHE_TTL_MS;
+
+    if (fresh) {
+      // Возвращаем сохранённый контейнер (без повторного запроса)
+      pageCache.delete(key);
+      pageCache.set(key, entry); // LRU: обновляем порядок использования
+      main.replaceChildren(entry.container);
+      requestAnimationFrame(() => window.scrollTo(0, entry.scrollY));
+    } else {
+      // Первая visit или кеш протух — рендерим заново в свой контейнер
+      if (entry) pageCache.delete(key);
+      const container = h("div", { class: "sx-page" });
+      main.replaceChildren(container);
+      route.render(container, params);
+      pageCache.set(key, { container, scrollY: 0, at: Date.now() });
+      window.scrollTo(0, 0);
+    }
+
+    activeKey = key;
+    evictPageCache();
+    updateNav(path);
+  };
+
   navigateFn = (path) => {
-    if (path !== location.pathname) history.pushState(null, "", path);
+    // Сравниваем с полным текущим URL (путь + query), иначе переход на тот
+    // же запрос поиска плодил бы дубли в истории.
+    const current = location.pathname + location.search;
+    if (path !== current) history.pushState(null, "", path);
     render();
   };
 
-  window.addEventListener("popstate", render);
+  rerenderFn = render;
+  popstateHandler = render;
+  window.addEventListener("popstate", popstateHandler);
   render();
   // Скачивание, начавшееся до перезагрузки страницы, должно снова
   // показаться «идущим» на соответствующих кнопках (этап 6).
   syncActiveDownloads();
+}
+
+// Вытеснение старых записей кеша (активную страницу не трогаем).
+function evictPageCache() {
+  while (pageCache.size > PAGE_CACHE_MAX) {
+    let evicted = false;
+    for (const key of pageCache.keys()) {
+      if (key !== activeKey) {
+        pageCache.delete(key);
+        evicted = true;
+        break;
+      }
+    }
+    if (!evicted) break; // осталась только активная страница
+  }
 }

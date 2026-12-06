@@ -1,7 +1,9 @@
 import { h } from "../dom.js";
+import { t } from "../../../shared/i18n.js";
 import { toast } from "../toast.js";
 import { createTweet, weightedLength } from "../../api/compose.js";
 import { getCurrentUser } from "../../api/user.js";
+import { invalidatePages } from "../app.js";
 
 // Модальный композер (этап 4): новый твит, ответ, цитирование.
 //
@@ -32,7 +34,11 @@ export function openComposer(options = {}) {
 
   const isReply = !!replyTo;
   const isQuote = !!quoteUrl;
-  const title = isReply ? "Ответить" : isQuote ? "Цитировать" : "Новый твит";
+  const title = isReply
+    ? t("composer.titleReply")
+    : isQuote
+      ? t("composer.titleQuote")
+      : t("composer.titleNew");
 
   // Аватар/имя текущего пользователя (подгружается асинхронно)
   const avatar = h("div", { class: "sx-avatar sx-avatar--empty" });
@@ -42,17 +48,17 @@ export function openComposer(options = {}) {
 
   const textarea = h("textarea", {
     class: "sx-composer-input",
-    placeholder: isReply ? "Твитнуть ответ?" : "Что происходит?!",
+    placeholder: isReply ? t("composer.placeholderReply") : t("composer.placeholder"),
     rows: "4",
   });
   textarea.value = initialText;
 
   const counter = h("span", { class: "sx-composer-counter" });
-  const noteHint = h("span", { class: "sx-composer-note-hint", hidden: true }, "будет опубликован как заметка");
+  const noteHint = h("span", { class: "sx-composer-note-hint", hidden: true }, t("composer.noteHint"));
   const postBtn = h(
     "button",
     { class: "sx-button sx-composer-post" },
-    isReply ? "Ответить" : "Твитнуть",
+    isReply ? t("composer.titleReply") : t("composer.post"),
   );
 
   const modal = h(
@@ -62,7 +68,7 @@ export function openComposer(options = {}) {
       "div",
       { class: "sx-modal-header" },
       h("span", { class: "sx-modal-title" }, title),
-      h("button", { class: "sx-modal-close", text: "✕", title: "Закрыть", onClick: () => close() }),
+      h("button", { class: "sx-modal-close", text: "✕", title: t("common.close"), onClick: () => close() }),
     ),
     h(
       "div",
@@ -100,17 +106,20 @@ export function openComposer(options = {}) {
     if (!text) return;
     posting = true;
     postBtn.disabled = true;
-    postBtn.textContent = "Публикация...";
+    postBtn.textContent = t("composer.posting");
     try {
       const tweet = await createTweet({ text, replyTo, quoteUrl });
-      toast("Опубликовано", { type: "ok" });
+      // Сбрасываем кеш ленты: новый твит должен появиться при следующем
+      // просмотре (а если пользователь сейчас на ленте — она перерисуется).
+      invalidatePages(["/", "/home"]);
+      toast(t("toast.posted"), { type: "ok" });
       close();
       onPosted?.(tweet);
     } catch (err) {
       toast(err.message);
       posting = false;
       postBtn.disabled = false;
-      postBtn.textContent = isReply ? "Ответить" : "Твитнуть";
+      postBtn.textContent = isReply ? t("composer.titleReply") : t("composer.post");
     }
   }
 
@@ -175,7 +184,7 @@ export function openComposer(options = {}) {
 // Превью цитируемого/отвечаемого твита над полем ввода.
 function renderPreview(preview) {
   const { kind, screenName, text } = preview;
-  const label = kind === "quote" ? "Цитируемый твит" : "Ответ";
+  const label = kind === "quote" ? t("composer.previewQuote") : t("composer.previewReply");
   return h(
     "div",
     { class: "sx-composer-preview" },

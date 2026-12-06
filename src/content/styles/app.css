@@ -1,4 +1,79 @@
-/* Simplified X — базовые стили (этап 0) */
+/* Simplified X — стили (этапы 0–7).
+ *
+ * Цвета вынесены в CSS-переменные. Светлая палитра — по умолчанию (:root),
+ * тёмная — на :root[data-sx-theme="dark"]. Атрибут ставит контент-скрипт
+ * (content/index.js), раскрывая "auto" по системной схеме, поэтому в CSS
+ * нет медиа-запросов на тему. */
+
+/* ==========================================================================
+   Палитры
+   ========================================================================== */
+
+:root {
+  /* Фон и поверхности */
+  --sx-bg: #ffffff;
+  --sx-surface: #ffffff; /* меню, модалка */
+  --sx-title-bg: rgba(255, 255, 255, 0.85);
+
+  /* Текст */
+  --sx-text: #0f1419;
+  --sx-muted: #536471;
+
+  /* Границы */
+  --sx-border: #eff3f4;
+  --sx-border-strong: #cfd9de;
+  --sx-menu-border: #e7ecf0;
+
+  /* Hover-состояния */
+  --sx-hover: #f7f9f9;
+  --sx-hover-strong: #e7ecf0;
+
+  /* Акцент и состояния действий */
+  --sx-accent: #1d9bf0;
+  --sx-accent-hover: #1a8cd8;
+  --sx-accent-soft: rgba(29, 155, 240, 0.1);
+  --sx-accent-softer: rgba(29, 155, 240, 0.06);
+  --sx-green: #00ba7c;
+  --sx-green-soft: rgba(0, 186, 124, 0.1);
+  --sx-pink: #f91880;
+  --sx-pink-soft: rgba(249, 24, 128, 0.1);
+  --sx-red: #f4212e;
+  --sx-purple: #7856ff;
+
+  /* Прочее */
+  --sx-backdrop: rgba(91, 112, 131, 0.4);
+  --sx-shadow: rgba(15, 20, 25, 0.15);
+  --sx-shadow-strong: rgba(15, 20, 25, 0.25);
+  --sx-avatar-empty: #cfd9de;
+}
+
+:root[data-sx-theme="dark"] {
+  --sx-bg: #000000;
+  --sx-surface: #16181a;
+  --sx-title-bg: rgba(0, 0, 0, 0.85);
+
+  --sx-text: #e7e9ea;
+  --sx-muted: #71767b;
+
+  --sx-border: #2f3336;
+  --sx-border-strong: #3e4144;
+  --sx-menu-border: #2f3336;
+
+  /* Полупрозрачный белый hover работает и на чёрном фоне, и на поверхности */
+  --sx-hover: rgba(231, 233, 234, 0.06);
+  --sx-hover-strong: rgba(231, 233, 234, 0.12);
+
+  --sx-accent-softer: rgba(29, 155, 240, 0.12);
+
+  --sx-backdrop: rgba(91, 112, 131, 0.4);
+  --sx-shadow: rgba(0, 0, 0, 0.6);
+  --sx-shadow-strong: rgba(0, 0, 0, 0.8);
+  --sx-avatar-empty: #2f3336;
+}
+
+/* ==========================================================================
+   База
+   ========================================================================== */
 
 /* Скрываем оригинальный клиент X: показываем только наше приложение.
    Исключения — наши оверлеи (модалка композера, тосты), которые тоже
@@ -11,8 +86,8 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: #ffffff;
-  color: #0f1419;
+  background: var(--sx-bg);
+  color: var(--sx-text);
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
@@ -21,27 +96,31 @@ body {
 }
 
 /* Тёмная тема системы: CSS x.com при prefers-color-scheme: dark красит
-   html в чёрный и перекрывает наш светлый фон в каскаде. Фиксируем фон
-   !important'ом и color-scheme: light (иначе тёмные скроллбары/формы). */
+   html в чёрный и перекрывает наш фон в каскаде. Фиксируем фон !important'ом
+   и color-scheme по разрешённой теме (иначе тёмные/светлые скроллбары и формы). */
 html {
-  background: #ffffff !important;
+  background: var(--sx-bg) !important;
   color-scheme: light !important;
+}
+
+html[data-sx-theme="dark"] {
+  color-scheme: dark !important;
 }
 
 #sx-root {
   display: flex;
   min-height: 100vh;
   /* Фон на самом контейнере: body не растягивается на всю высоту
-     скролла (ограничения CSS x.com), и за его пределами canvas чёрный —
-     прозрачные карточки оказывались на чёрном с невидимым текстом. */
-  background: #ffffff;
+     скролла (ограничения CSS x.com), и за его пределами canvas — за
+     пределами нашего фона. */
+  background: var(--sx-bg);
 }
 
 /* Навигация */
 .sx-nav {
   width: 220px;
   flex-shrink: 0;
-  border-right: 1px solid #eff3f4;
+  border-right: 1px solid var(--sx-border);
   padding: 16px 8px;
   position: sticky;
   top: 0;
@@ -59,13 +138,13 @@ html {
   display: block;
   padding: 10px 12px;
   border-radius: 9999px;
-  color: #0f1419;
+  color: var(--sx-text);
   text-decoration: none;
   font-size: 17px;
 }
 
 .sx-nav-link:hover {
-  background: #e7ecf0;
+  background: var(--sx-hover-strong);
 }
 
 .sx-nav-link.active {
@@ -76,7 +155,7 @@ html {
 .sx-main {
   flex: 1;
   max-width: 640px;
-  border-right: 1px solid #eff3f4;
+  border-right: 1px solid var(--sx-border);
   padding: 0 16px 40px;
 }
 
@@ -87,20 +166,20 @@ html {
   margin: 0;
   position: sticky;
   top: 0;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--sx-title-bg);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
 }
 
 .sx-muted {
-  color: #536471;
+  color: var(--sx-muted);
 }
 
 /* Вкладки лент */
 .sx-tabs {
   display: flex;
   gap: 8px;
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
 }
 
 .sx-tab {
@@ -109,15 +188,15 @@ html {
   background: none;
   border: none;
   font-size: 15px;
-  color: #536471;
+  color: var(--sx-muted);
   cursor: pointer;
   border-bottom: 4px solid transparent;
 }
 
 .sx-tab.active {
-  color: #0f1419;
+  color: var(--sx-text);
   font-weight: 700;
-  border-bottom-color: #1d9bf0;
+  border-bottom-color: var(--sx-accent);
 }
 
 /* Кнопки */
@@ -126,8 +205,8 @@ html {
   margin: 16px auto;
   padding: 10px 24px;
   border-radius: 9999px;
-  border: 1px solid #cfd9de;
-  background: #1d9bf0;
+  border: 1px solid var(--sx-border-strong);
+  background: var(--sx-accent);
   color: #fff;
   font-size: 15px;
   font-weight: 700;
@@ -145,11 +224,11 @@ html {
   flex-direction: column;
   gap: 8px;
   padding: 14px 0;
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
 }
 
 .sx-retweet-label {
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
   font-weight: 700;
 }
@@ -169,7 +248,7 @@ html {
 }
 
 .sx-avatar--empty {
-  background: #cfd9de;
+  background: var(--sx-avatar-empty);
 }
 
 .sx-tweet-author {
@@ -185,14 +264,14 @@ html {
 }
 
 .sx-verified {
-  color: #1d9bf0;
+  color: var(--sx-accent);
   font-size: 13px;
 }
 
 .sx-author-handle,
 .sx-dot,
 .sx-tweet-time {
-  color: #536471;
+  color: var(--sx-muted);
 }
 
 .sx-tweet-text {
@@ -285,23 +364,23 @@ html {
 
 /* Результат: галочка (успех) / красная подсветка (ошибка) */
 .sx-media-download--done {
-  background: #00ba7c;
+  background: var(--sx-green);
   cursor: default;
 }
 
 .sx-media-download--error {
-  background: #f4212e;
+  background: var(--sx-red);
   cursor: default;
 }
 
 .sx-tweet-quoted {
-  border: 1px solid #cfd9de;
+  border: 1px solid var(--sx-border-strong);
   border-radius: 14px;
   padding: 10px 14px;
 }
 
 .sx-quoted-header {
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
   margin-bottom: 4px;
 }
@@ -324,14 +403,14 @@ html {
   border: none;
   border-radius: 9999px;
   background: none;
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
   cursor: pointer;
 }
 
 .sx-action:hover {
-  background: rgba(29, 155, 240, 0.1);
-  color: #1d9bf0;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent);
 }
 
 .sx-action-icon {
@@ -350,27 +429,27 @@ html {
 
 /* Ретвит */
 .sx-action--retweet:hover {
-  background: rgba(0, 186, 124, 0.1);
-  color: #00ba7c;
+  background: var(--sx-green-soft);
+  color: var(--sx-green);
 }
 
 .sx-action--retweet.active {
-  color: #00ba7c;
+  color: var(--sx-green);
 }
 
 /* Лайк */
 .sx-action--fav:hover {
-  background: rgba(249, 24, 128, 0.1);
-  color: #f91880;
+  background: var(--sx-pink-soft);
+  color: var(--sx-pink);
 }
 
 .sx-action--fav.active {
-  color: #f91880;
+  color: var(--sx-pink);
 }
 
 /* Закладки */
 .sx-action--bookmark.active {
-  color: #1d9bf0;
+  color: var(--sx-accent);
 }
 
 /* Меню «ещё» */
@@ -381,10 +460,10 @@ html {
   z-index: 20;
   min-width: 230px;
   padding: 4px 0;
-  background: #fff;
-  border: 1px solid #e7ecf0;
+  background: var(--sx-surface);
+  border: 1px solid var(--sx-menu-border);
   border-radius: 12px;
-  box-shadow: 0 0 12px rgba(15, 20, 25, 0.15);
+  box-shadow: 0 0 12px var(--sx-shadow);
 }
 
 .sx-menu-item {
@@ -395,12 +474,12 @@ html {
   background: none;
   text-align: left;
   font-size: 14px;
-  color: #0f1419;
+  color: var(--sx-text);
   cursor: pointer;
 }
 
 .sx-menu-item:hover {
-  background: #f7f9f9;
+  background: var(--sx-hover);
 }
 
 /* Бесконечный скролл */
@@ -409,7 +488,7 @@ html {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 14px;
 }
 
@@ -420,19 +499,19 @@ html {
   border: none;
   border-radius: 9999px;
   background: none;
-  color: #1d9bf0;
+  color: var(--sx-accent);
   font-size: 14px;
   cursor: pointer;
 }
 
 .sx-back:hover {
-  background: rgba(29, 155, 240, 0.1);
+  background: var(--sx-accent-soft);
 }
 
 .sx-section-title {
   margin: 16px 0 0;
   padding-bottom: 8px;
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
   font-size: 17px;
   font-weight: 700;
 }
@@ -458,7 +537,7 @@ html {
   background: none;
   border: none;
   padding: 0;
-  color: #1d9bf0;
+  color: var(--sx-accent);
   font-size: 13px;
   cursor: pointer;
 }
@@ -468,14 +547,14 @@ html {
 }
 
 .sx-translate-btn:disabled {
-  color: #8b98a5;
+  color: var(--sx-muted);
   cursor: default;
   text-decoration: none;
 }
 
 .sx-translate-info {
   font-size: 13px;
-  color: #536471;
+  color: var(--sx-muted);
 }
 
 /* Тосты */
@@ -496,16 +575,16 @@ html {
   border-radius: 8px;
   color: #fff;
   font-size: 14px;
-  box-shadow: 0 4px 12px rgba(15, 20, 25, 0.25);
+  box-shadow: 0 4px 12px var(--sx-shadow-strong);
   transition: opacity 0.3s;
 }
 
 .sx-toast--error {
-  background: #f4212e;
+  background: var(--sx-red);
 }
 
 .sx-toast--ok {
-  background: #00ba7c;
+  background: var(--sx-green);
 }
 
 .sx-toast--hide {
@@ -524,20 +603,20 @@ html {
   /* на всю ширину колонки: .sx-main имеет padding 0 16px */
   margin: 0 -16px;
   padding: 12px 16px;
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
   cursor: pointer;
 }
 
 .sx-notification:hover {
-  background: #f7f9f9;
+  background: var(--sx-hover);
 }
 
 .sx-notification--unread {
-  background: rgba(29, 155, 240, 0.06);
+  background: var(--sx-accent-softer);
 }
 
 .sx-notification--unread:hover {
-  background: rgba(29, 155, 240, 0.1);
+  background: var(--sx-accent-soft);
 }
 
 .sx-notification--unread .sx-notification-text {
@@ -551,20 +630,20 @@ html {
 }
 
 .sx-ni--like {
-  color: #f91880;
+  color: var(--sx-pink);
 }
 
 .sx-ni--retweet {
-  color: #00ba7c;
+  color: var(--sx-green);
 }
 
 .sx-ni--follow,
 .sx-ni--reply {
-  color: #1d9bf0;
+  color: var(--sx-accent);
 }
 
 .sx-ni--other {
-  color: #7856ff;
+  color: var(--sx-purple);
 }
 
 .sx-notification-body {
@@ -592,7 +671,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
 }
 
@@ -600,7 +679,7 @@ html {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #1d9bf0;
+  background: var(--sx-accent);
 }
 
 .sx-notification-preview {
@@ -614,7 +693,7 @@ html {
   gap: 4px;
   align-items: baseline;
   font-size: 13px;
-  color: #536471;
+  color: var(--sx-muted);
 }
 
 .sx-notification-preview-author .sx-author-name {
@@ -623,7 +702,7 @@ html {
 
 .sx-notification-preview-text {
   font-size: 15px;
-  color: #536471;
+  color: var(--sx-muted);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -645,20 +724,20 @@ html {
   border: none;
   border-radius: 9999px;
   background: none;
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
   cursor: pointer;
 }
 
 .sx-notification-action:hover {
-  background: rgba(29, 155, 240, 0.1);
-  color: #1d9bf0;
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent);
 }
 
 /* Кнопка лайка в уведомлении — розовый hover как у .sx-action--fav */
 .sx-notification-action.sx-action--fav:hover {
-  background: rgba(249, 24, 128, 0.1);
-  color: #f91880;
+  background: var(--sx-pink-soft);
+  color: var(--sx-pink);
 }
 
 /* ==========================================================================
@@ -673,7 +752,7 @@ html {
   padding: 12px 0;
   border: none;
   border-radius: 9999px;
-  background: #1d9bf0;
+  background: var(--sx-accent);
   color: #fff;
   font-size: 16px;
   font-weight: 700;
@@ -681,7 +760,7 @@ html {
 }
 
 .sx-compose-btn:hover {
-  background: #1a8cd8;
+  background: var(--sx-accent-hover);
 }
 
 /* Подложка модального окна */
@@ -689,7 +768,7 @@ html {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: rgba(91, 112, 131, 0.4);
+  background: var(--sx-backdrop);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -700,9 +779,9 @@ html {
   width: 100%;
   max-width: 560px;
   max-height: 84vh;
-  background: #fff;
+  background: var(--sx-surface);
   border-radius: 16px;
-  box-shadow: 0 0 24px rgba(15, 20, 25, 0.25);
+  box-shadow: 0 0 24px var(--sx-shadow-strong);
   display: flex;
   flex-direction: column;
 }
@@ -712,7 +791,7 @@ html {
   align-items: center;
   justify-content: space-between;
   padding: 8px 16px;
-  border-bottom: 1px solid #eff3f4;
+  border-bottom: 1px solid var(--sx-border);
 }
 
 .sx-modal-title {
@@ -726,7 +805,7 @@ html {
   border: none;
   border-radius: 50%;
   background: none;
-  color: #0f1419;
+  color: var(--sx-text);
   font-size: 15px;
   cursor: pointer;
   display: inline-flex;
@@ -735,7 +814,7 @@ html {
 }
 
 .sx-modal-close:hover {
-  background: #e7ecf0;
+  background: var(--sx-hover-strong);
 }
 
 .sx-modal-body {
@@ -760,26 +839,26 @@ html {
 
 /* Превью ответа/цитируемого твита */
 .sx-composer-preview {
-  border: 1px solid #cfd9de;
+  border: 1px solid var(--sx-border-strong);
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 14px;
 }
 
 .sx-composer-preview-label {
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 12px;
   margin-bottom: 2px;
 }
 
 .sx-composer-preview-author {
-  color: #536471;
+  color: var(--sx-muted);
   font-size: 13px;
   margin-bottom: 2px;
 }
 
 .sx-composer-preview-text {
-  color: #0f1419;
+  color: var(--sx-text);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -796,7 +875,8 @@ html {
   font-family: inherit;
   font-size: 17px;
   line-height: 1.4;
-  color: #0f1419;
+  color: var(--sx-text);
+  background: transparent;
   box-sizing: border-box;
   min-height: 96px;
   padding: 0;
@@ -820,18 +900,18 @@ html {
 
 .sx-composer-counter {
   font-size: 14px;
-  color: #536471;
+  color: var(--sx-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .sx-composer-counter--over {
-  color: #f4212e;
+  color: var(--sx-red);
   font-weight: 700;
 }
 
 .sx-composer-note-hint {
   font-size: 12px;
-  color: #536471;
+  color: var(--sx-muted);
   overflow-wrap: anywhere;
 }
 
@@ -839,4 +919,351 @@ html {
   margin: 0;
   flex-shrink: 0;
   padding: 8px 20px;
+}
+
+/* ==========================================================================
+   Настройки (этап 7): экран с темой и языком
+   ========================================================================== */
+
+.sx-settings-section {
+  padding: 8px 0 24px;
+}
+
+.sx-settings-heading {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 16px 0 4px;
+}
+
+.sx-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--sx-border);
+}
+
+.sx-setting-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Сегментированный контрол (радиокнопки) */
+.sx-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sx-border-strong);
+  border-radius: 9999px;
+}
+
+.sx-segmented-option {
+  position: relative;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--sx-muted);
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.sx-segmented-option:hover {
+  color: var(--sx-text);
+}
+
+.sx-segmented-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sx-segmented-option:has(.sx-segmented-input:checked) {
+  background: var(--sx-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sx-segmented-option:has(.sx-segmented-input:focus-visible) {
+  outline: 2px solid var(--sx-accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Горячие клавиши (этап 7): окно справки "?"
+   ========================================================================== */
+
+.sx-help-modal {
+  max-width: 420px;
+}
+
+.sx-help-body {
+  gap: 10px;
+}
+
+.sx-help-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.sx-kbd {
+  display: inline-block;
+  min-width: 44px;
+  padding: 3px 8px;
+  border: 1px solid var(--sx-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--sx-hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-align: center;
+  color: var(--sx-text);
+  flex-shrink: 0;
+}
+
+.sx-help-desc {
+  color: var(--sx-text);
+}
+
+/* ==========================================================================
+   Поиск (этап 7): поле ввода + вкладки + смешанная выдача
+   ========================================================================== */
+
+.sx-search-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.sx-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--sx-border-strong);
+  border-radius: 9999px;
+  background: var(--sx-bg);
+  color: var(--sx-text);
+  font-size: 15px;
+  outline: none;
+}
+
+.sx-search-input:focus {
+  border-color: var(--sx-accent);
+  box-shadow: 0 0 0 1px var(--sx-accent);
+}
+
+.sx-search-submit {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--sx-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sx-search-submit:hover {
+  background: var(--sx-accent-hover);
+}
+
+/* Карточка пользователя (результаты поиска «Люди») */
+.sx-user-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--sx-border);
+  text-decoration: none;
+  color: var(--sx-text);
+  cursor: pointer;
+}
+
+.sx-user-card:hover {
+  background: var(--sx-hover);
+}
+
+.sx-user-card-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sx-user-card-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sx-user-card-bio {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.sx-avatar--lg {
+  width: 48px;
+  height: 48px;
+}
+
+.sx-avatar--xl {
+  width: 80px;
+  height: 80px;
+}
+
+/* ==========================================================================
+   Профиль (этап 7): шапка + вкладки + медиа-сетка
+   ========================================================================== */
+
+.sx-profile-header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--sx-border);
+}
+
+.sx-profile-header-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sx-profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sx-profile-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sx-profile-locked {
+  font-size: 13px;
+}
+
+.sx-profile-bio {
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sx-profile-meta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.sx-profile-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--sx-muted);
+  margin-top: 2px;
+}
+
+.sx-profile-stats b {
+  color: var(--sx-text);
+}
+
+/* Медиа-сетка (вкладка «Медиа») */
+.sx-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.sx-media-grid-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--sx-hover);
+}
+
+.sx-media-grid-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sx-media-grid-play {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: #fff;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+  padding: 2px 5px;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Списки (этап 7): карточки списков пользователя
+   ========================================================================== */
+
+.sx-lists {
+  display: flex;
+  flex-direction: column;
+}
+
+.sx-list-card {
+  display: block;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--sx-border);
+  text-decoration: none;
+  color: var(--sx-text);
+  cursor: pointer;
+}
+
+.sx-list-card:hover {
+  background: var(--sx-hover);
+}
+
+.sx-list-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sx-list-card-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sx-list-card-desc {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.sx-list-card-meta {
+  font-size: 13px;
 }
