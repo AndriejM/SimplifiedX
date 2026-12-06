@@ -22,14 +22,14 @@ export const Q = {
 
   // Твит
   tweetDetail: { id: "KwGBbJZc6DBx8EKmyQSP7g", name: "TweetDetail" },
-  // Публикация (этап 4). Свершено живым запросом 2026-12:
-  //   - старый CreateTweet (zkcFc6F…) работает: POST {variables:{tweet_text,…}, queryId}
-  //     на api.<host>/graphql даёт бизнес-ответ (ожидался нетекстовый твит).
-  //   - новый хэш CreateTweet (k_VCwXXmI3UK310g-HTKLg) требует relay-провайдеры
-  //     (__relay_internal__pv__…relayprovider) — 422 GRAPHQL_VALIDATION_FAILED,
-  //     поэтому не используем.
-  //   - CreateNoteTweet (>280) требует Premium-подписку аккаунта.
-  createTweet: { id: "zkcFc6F-RKRgWN8HUkJfZg", name: "CreateTweet" },
+  // Публикация (этап 4). Свершено живым запросом 2026-12-06:
+  //   - новый CreateTweet (k_VCwXXmI3UK310g-HTKLg) РАБОТАЕТ, но требует 8
+  //     relay-провайдеров (RELAY_PROVIDERS в compose.js). Ответ содержит
+  //     только create_tweet.tweet_results.{id,rest_id} — без полного тела.
+  //   - старый CreateTweet (zkcFc6F-RKRgWN8HUkJfZg) — silent no-op: 200 без
+  //     ошибок, tweet_results:{} и твит НЕ создаётся.
+  //   - CreateNoteTweet (>280) требует Premium-подписку аккаунта (ошибка 37).
+  createTweet: { id: "k_VCwXXmI3UK310g-HTKLg", name: "CreateTweet" },
   createNoteTweet: { id: "cuvrhmg0s4pGaLWV68NNnQ", name: "CreateNoteTweet" }, // >280 символов (нужен Premium)
   deleteTweet: { id: "6DqoQrCrai4VWFRVzm9pDg", name: "deleteTweetMutation", varName: "tweetId" },
 

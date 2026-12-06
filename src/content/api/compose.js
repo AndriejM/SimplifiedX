@@ -7,13 +7,26 @@ import { parseTweetResult } from "./parse.js";
 // CreateTweet          — обычные твиты (<= 280 «взвешенных» символов).
 // createTweetNoteTweetMutation — длинные твиты (> 280), «заметки» (notes).
 //
-// Форма переменных сверена с бандлами X (декабрь 2026, чанк с операцией
-// CreateTweet): tweet_text, media, semantic_annotation_ids, reply,
-// attachment_url. safety_level зашит в операцию литералом (TweetWritesApi),
-// его передавать не нужно.
+// Форма переменных сверена с бандлами X (декабрь 2026): tweet_text, media,
+// semantic_annotation_ids, reply, attachment_url. safety_level зашит в
+// операцию литералом (TweetWritesApi), его передавать не нужно.
 //
 //   reply:        { in_reply_to_tweet_id, exclude_reply_user_ids } — ответ;
 //   attachment_url: URL цитируемого твита — цитирование.
+//
+// ВАЖНО: новый CreateTweet требует восемь relay-провайдеров (RELAY_PROVIDERS
+// ниже) — без них 422 GRAPHQL_VALIDATION_FAILED. Старый CreateTweet
+// (zkcFc6F…) — silent no-op (200, tweet_results:{}, твит не создаётся).
+const RELAY_PROVIDERS = {
+  "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider": true,
+  "__relay_internal__pv__replydownvoteenabledrelayprovider": false,
+  "__relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider": false,
+  "__relay_internal__pv__xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider": false,
+  "__relay_internal__pv__xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider": false,
+  "__relay_internal__pv__xclientsfeaturestranslationnoteautotranslationenabledrelayprovider": false,
+  "__relay_internal__pv__liveeventpostcontextenabledrelayprovider": false,
+  "__relay_internal__pv__xclientsfeaturestweetsportspostcontextenabledrelayprovider": false,
+};
 
 const URL_RE = /https?:\/\/[^\s<]+/g;
 
@@ -82,10 +95,13 @@ export async function createTweet({ text, replyTo = null, quoteUrl = null } = {}
 
   const isLong = weightedLength(trimmed) > 280;
   const query = isLong ? Q.createNoteTweet : Q.createTweet;
+  // Relay-провайдеры нужны только новому CreateTweet; лишние переменные
+  // для операций, которые их не объявляют, не добавляем.
+  const vars = isLong ? variables : { ...variables, ...RELAY_PROVIDERS };
 
   let data;
   try {
-    data = await graphqlPost(query.id, query.name, variables);
+    data = await graphqlPost(query.id, query.name, vars);
   } catch (err) {
     // Если обычный твит отвергнут из-за длины (расхождение подсчёта) —
     // повторяем как заметку.
@@ -99,15 +115,18 @@ export async function createTweet({ text, replyTo = null, quoteUrl = null } = {}
   return extractCreatedTweet(data);
 }
 
-// Разбор ответа: data.data.create_tweet.tweet_results.result (или
-// notetweet_create для заметок). На случай переименований — общий поиск.
+// Разбор ответа: data.data.create_tweet.tweet_results.result (полное тело)
+// или create_tweet.tweet_results.{id,rest_id} — «тощий» ответ нового
+// CreateTweet (только id, без legacy/автора). На случай переименований —
+// общий поиск tweet_results.result.
 function extractCreatedTweet(data) {
   const d = data?.data;
   if (!d) throw new Error("Пустой ответ API при публикации");
 
   for (const key of ["create_tweet", "notetweet_create"]) {
-    const result = d[key]?.tweet_results?.result;
-    if (result) return parseTweetResult(result);
+    const tr = d[key]?.tweet_results;
+    if (tr?.result) return parseTweetResult(tr.result);
+    if (tr?.rest_id) return { id: tr.rest_id };
   }
 
   const result = findTweetResult(d);
