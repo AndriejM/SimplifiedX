@@ -1,7 +1,9 @@
 /* Simplified X — базовые стили (этап 0) */
 
-/* Скрываем оригинальный клиент X: показываем только наше приложение */
-body > :not(#sx-root) {
+/* Скрываем оригинальный клиент X: показываем только наше приложение.
+   Исключения — наши оверлеи (модалка композера, тосты), которые тоже
+   добавляются напрямую в body. */
+body > :not(#sx-root):not(.sx-modal-backdrop):not(.sx-toasts) {
   display: none !important;
 }
 
@@ -359,7 +361,7 @@ body {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 100;
+  z-index: 300; /* выше модалки (200), чтобы тосты были видны поверх */
   display: flex;
   flex-direction: column;
   gap: 8px;

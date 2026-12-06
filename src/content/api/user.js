@@ -18,11 +18,12 @@ export async function getCurrentUser() {
   if (pending) return pending;
 
   pending = (async () => {
-    const data = await graphqlGet(Q.viewer.id, Q.viewer.name, {
+    // graphqlGet возвращает тело ответа целиком: { data: { viewer: ... } }
+    const body = await graphqlGet(Q.viewer.id, Q.viewer.name, {
       "__relay_internal__pv__groktabeducationenabledrelayprovider": false,
       "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider": true,
     });
-    const result = data?.viewer?.user_results?.result;
+    const result = body?.data?.viewer?.user_results?.result;
     if (!result) throw new Error("viewerQuery: данные пользователя не получены");
     cached = {
       id: result.rest_id ?? null,
