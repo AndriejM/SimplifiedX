@@ -211,7 +211,7 @@ html[data-sx-theme="dark"] {
 /* Контент */
 .sx-main {
   flex: 1;
-  max-width: 640px;
+  max-width: var(--sx-feed-width, 640px);
   border-right: 1px solid var(--sx-border);
   padding: 0 16px 40px;
 }
@@ -308,11 +308,14 @@ html[data-sx-theme="dark"] {
   gap: 8px;
   padding: 14px 0;
   border-bottom: 1px solid var(--sx-border);
+  /* База типографики карточки: настраивается (settings.cardFont). Внутренние
+     размеры задаются пропорцией от неё (calc), поэтому масштабируются вместе. */
+  font-size: var(--sx-card-font, 15px);
 }
 
 .sx-retweet-label {
   color: var(--sx-muted);
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
   font-weight: 700;
 }
 
@@ -348,7 +351,7 @@ html[data-sx-theme="dark"] {
 
 .sx-verified {
   color: var(--sx-accent);
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
 }
 
 .sx-author-handle,
@@ -464,7 +467,7 @@ html[data-sx-theme="dark"] {
 
 .sx-quoted-header {
   color: var(--sx-muted);
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
   margin-bottom: 4px;
 }
 
@@ -487,7 +490,7 @@ html[data-sx-theme="dark"] {
   border-radius: 9999px;
   background: none;
   color: var(--sx-muted);
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
   cursor: pointer;
 }
 
@@ -506,7 +509,7 @@ html[data-sx-theme="dark"] {
 }
 
 .sx-counter-value {
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
   min-width: 1ch;
 }
 
@@ -605,7 +608,7 @@ html[data-sx-theme="dark"] {
 }
 
 .sx-tweet--lead .sx-tweet-text {
-  font-size: 17px;
+  font-size: calc(var(--sx-card-font, 15px) * 17 / 15);
 }
 
 /* Перевод (этап 5): иконка-кнопка в правом верхнем углу карточки */
@@ -652,7 +655,7 @@ html[data-sx-theme="dark"] {
 }
 
 .sx-translate-info {
-  font-size: 13px;
+  font-size: calc(var(--sx-card-font, 15px) * 13 / 15);
   color: var(--sx-muted);
 }
 
@@ -1269,6 +1272,69 @@ html[data-sx-theme="dark"] {
 .sx-segmented-option:has(.sx-segmented-input:focus-visible) {
   outline: 2px solid var(--sx-accent);
   outline-offset: 2px;
+}
+
+/* Слайдер настройки (размер шрифта карточки / ширина ленты) */
+.sx-setting-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sx-setting-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 180px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--sx-border-strong);
+  cursor: pointer;
+  outline: none;
+}
+
+.sx-setting-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sx-accent);
+  border: none;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.sx-setting-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.sx-setting-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sx-accent);
+  border: none;
+  cursor: pointer;
+}
+
+.sx-setting-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--sx-border-strong);
+}
+
+.sx-setting-range:focus-visible {
+  outline: 2px solid var(--sx-accent);
+  outline-offset: 4px;
+}
+
+/* Текущее значение слайдера; tabular-nums + фикс. ширина — без «прыжков» */
+.sx-setting-value {
+  min-width: 5ch;
+  text-align: right;
+  font-size: 14px;
+  color: var(--sx-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================

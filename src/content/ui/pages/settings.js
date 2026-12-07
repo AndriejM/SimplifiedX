@@ -46,6 +46,26 @@ export function renderSettings(root) {
     onChange: (value) => saveSettings({ language: value }),
   });
 
+  const cardFontSlider = slider({
+    min: 14,
+    max: 20,
+    step: 1,
+    value: settings.cardFont,
+    unit: "px",
+    cssVar: "--sx-card-font",
+    onChange: (value) => saveSettings({ cardFont: value }),
+  });
+
+  const feedWidthSlider = slider({
+    min: 480,
+    max: 900,
+    step: 20,
+    value: settings.feedWidth,
+    unit: "px",
+    cssVar: "--sx-feed-width",
+    onChange: (value) => saveSettings({ feedWidth: value }),
+  });
+
   root.append(
     h("h1", { class: "sx-page-title" }, t("settings.title")),
     h(
@@ -54,6 +74,8 @@ export function renderSettings(root) {
       h("h2", { class: "sx-settings-heading" }, t("settings.appearance")),
       settingRow(t("settings.theme"), themeGroup),
       settingRow(t("settings.language"), languageGroup),
+      settingRow(t("settings.cardFont"), cardFontSlider),
+      settingRow(t("settings.feedWidth"), feedWidthSlider),
     ),
   );
 }
@@ -92,4 +114,28 @@ function segmented({ name, options, selected, onChange }) {
     );
   }
   return group;
+}
+
+// Слайдер (размер шрифта карточки / ширина ленты). Во время перетаскивания
+// (input) сразу обновляет CSS-переменную на <html> — живое превью без записи
+// в storage; по отпуске (change) сохраняет настройку. applyLayout в index.js
+// выставляет те же переменные при загрузке и внешних изменениях.
+function slider({ min, max, step, value, unit, cssVar, onChange }) {
+  const input = h("input", {
+    type: "range",
+    min,
+    max,
+    step,
+    value,
+    class: "sx-setting-range",
+  });
+  const valueEl = h("span", { class: "sx-setting-value" }, `${value}${unit}`);
+  input.addEventListener("input", () => {
+    valueEl.textContent = `${input.value}${unit}`;
+    document.documentElement.style.setProperty(cssVar, `${input.value}${unit}`);
+  });
+  input.addEventListener("change", () => {
+    onChange(Number(input.value));
+  });
+  return h("div", { class: "sx-setting-slider" }, input, valueEl);
 }

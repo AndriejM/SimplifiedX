@@ -12,6 +12,7 @@ import {
   getSettings,
   getSettingsSync,
   onSettingsChange,
+  DEFAULT_SETTINGS,
 } from "../shared/settings.js";
 import { initI18n, getLanguage, resolveLanguage } from "../shared/i18n.js";
 
@@ -39,6 +40,7 @@ if (shouldReplaceUi()) {
     if (settings) {
       initI18n(settings);
       applyTheme(settings.theme);
+      applyLayout(settings);
     }
   });
 
@@ -47,18 +49,22 @@ if (shouldReplaceUi()) {
       if (settings) {
         initI18n(settings);
         applyTheme(settings.theme);
+        applyLayout(settings);
       } else {
         // storage недоступен — запускаемся с настройками по умолчанию
         initI18n(null);
         applyTheme("auto");
+        applyLayout(DEFAULT_SETTINGS);
       }
       mountApp();
       initHotkeys();
 
       // Реакция на изменения настроек (эта страница, другая вкладка,
-      // options-страница): тема применяется сразу, смена языка — перерисовкой.
+      // options-страница): тема и раскладка применяются сразу, смена языка —
+      // перерисовкой.
       onSettingsChange((next) => {
         applyTheme(next.theme);
+        applyLayout(next);
         if (resolveLanguage(next.language) !== getLanguage()) {
           initI18n(next);
           mountApp();
@@ -96,4 +102,18 @@ function applyTheme(theme) {
   // Вызывается и в document_start — на случай, если <html> ещё не готов,
   // молча пропускаем (тема применится при следующем вызове/монтировании).
   if (document.documentElement) document.documentElement.dataset.sxTheme = resolved;
+}
+
+// Раскладка: размер шрифта карточки и ширина колонки контента задаются
+// CSS-переменными на <html> (см. app.css). Значения — в пикселях.
+function applyLayout(settings) {
+  if (!document.documentElement) return;
+  document.documentElement.style.setProperty(
+    "--sx-card-font",
+    `${settings.cardFont}px`,
+  );
+  document.documentElement.style.setProperty(
+    "--sx-feed-width",
+    `${settings.feedWidth}px`,
+  );
 }

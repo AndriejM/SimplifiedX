@@ -1,8 +1,10 @@
 // Настройки расширения (этап 7).
 //
 // Хранятся в chrome.storage.local под ключом "settings":
-//   theme    — "auto" | "light" | "dark"   (auto = системная схема)
-//   language — "auto" | "en" | "ru"        (auto = язык браузера)
+//   theme     — "auto" | "light" | "dark"   (auto = системная схема)
+//   language  — "auto" | "en" | "ru"        (auto = язык браузера)
+//   cardFont  — px, базовый размер шрифта карточки твита (14–20)
+//   feedWidth — px, ширина колонки контента (480–900)
 //
 // Модуль не зависит от DOM: только чтение/запись и уведомление об изменениях.
 // Держит синхронный кэш (getSettingsSync), чтобы UI мог читать настройки
@@ -13,6 +15,8 @@ const STORAGE_KEY = "settings";
 export const DEFAULT_SETTINGS = {
   theme: "auto",
   language: "auto",
+  cardFont: 15,
+  feedWidth: 640,
 };
 
 export const THEMES = ["auto", "light", "dark"];

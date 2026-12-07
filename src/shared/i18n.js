@@ -214,6 +214,8 @@ const dictionaries = {
     "settings.themeDark": "Dark",
     "settings.language": "Language",
     "settings.languageAuto": "Auto (browser)",
+    "settings.cardFont": "Card font size",
+    "settings.feedWidth": "Feed width",
 
     // Горячие клавиши
     "hotkeys.title": "Keyboard shortcuts",
@@ -428,6 +430,8 @@ const dictionaries = {
     "settings.themeDark": "Тёмная",
     "settings.language": "Язык",
     "settings.languageAuto": "Авто (язык браузера)",
+    "settings.cardFont": "Размер шрифта карточки",
+    "settings.feedWidth": "Ширина ленты",
 
     // Горячие клавиши
     "hotkeys.title": "Горячие клавиши",
