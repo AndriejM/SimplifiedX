@@ -6,7 +6,14 @@ import { toast } from "../toast.js";
 import { openComposer } from "./composer.js";
 import { downloadButton } from "./download-button.js";
 import { translateTweet, browserLang } from "../../api/translate.js";
-import { replyIcon, retweetIcon, heartIcon, bookmarkIcon } from "../icons.js";
+import {
+  replyIcon,
+  retweetIcon,
+  heartIcon,
+  bookmarkIcon,
+  translateIcon,
+  restoreIcon,
+} from "../icons.js";
 import {
   favoriteTweet,
   unfavoriteTweet,
@@ -33,6 +40,64 @@ export function tweetCard(tweet, { lead = false } = {}) {
     tweet.isRetweet && tweet.retweetedStatus ? tweet.retweetedStatus : tweet;
   const user = inner.user ?? {};
 
+  // Перевод (этап 5): если язык твита не совпадает с языком браузера,
+  // в правом верхнем углу карточки — иконка-кнопка. Та же кнопка после
+  // перевода возвращает оригинал; строка «Переведено с <lang>» — под текстом.
+  const tweetLang = inner.lang;
+  const uiLang = browserLang();
+  const canTranslate = !!tweetLang && tweetLang !== "und" && tweetLang !== uiLang;
+
+  let translated = false;
+  const translateBtn = h("button", {
+    class: "sx-translate-btn",
+    onClick: () => (translated ? restoreOriginal() : doTranslate()),
+  });
+  const translateInfo = h("div", { class: "sx-translate-info", hidden: true });
+
+  function setTranslateState(state, sourceLang) {
+    // "offer" — иконка перевода, "busy" — спиннер, "translated" — возврат
+    translateBtn.classList.toggle("sx-translate-btn--busy", state === "busy");
+    translateBtn.disabled = state === "busy";
+    const title =
+      state === "busy"
+        ? t("tweet.translating")
+        : state === "translated"
+          ? t("tweet.showOriginal")
+          : t("tweet.translateFrom", { lang: tweetLang });
+    translateBtn.title = title;
+    translateBtn.setAttribute("aria-label", title);
+    translateBtn.replaceChildren(
+      state === "translated" ? restoreIcon() : translateIcon(),
+    );
+    if (state === "translated") {
+      translateInfo.textContent = t("tweet.translatedFrom", {
+        lang: sourceLang ?? tweetLang,
+      });
+    }
+    translateInfo.hidden = state !== "translated";
+  }
+
+  async function doTranslate() {
+    setTranslateState("busy");
+    try {
+      const res = await translateTweet(inner.id);
+      text.replaceChildren(res.text);
+      translated = true;
+      setTranslateState("translated", res.sourceLang);
+    } catch (err) {
+      toast(err.message);
+      setTranslateState("offer");
+    }
+  }
+
+  function restoreOriginal() {
+    text.replaceChildren(inner.text);
+    translated = false;
+    setTranslateState("offer");
+  }
+
+  if (canTranslate) setTranslateState("offer");
+
   const header = h(
     "div",
     { class: "sx-tweet-header" },
@@ -48,60 +113,10 @@ export function tweetCard(tweet, { lead = false } = {}) {
       h("span", { class: "sx-dot" }, "·"),
       h("span", { class: "sx-tweet-time" }, relativeTime(inner.createdAt)),
     ),
+    canTranslate ? translateBtn : null,
   );
 
   const text = h("div", { class: "sx-tweet-text" }, inner.text);
-
-  // Перевод (этап 5): кнопка «Перевести», если язык твита не совпадает
-  // с языком браузера. Замена текста на месте + «Показать оригинал».
-  const translateBar = h("div", { class: "sx-translate-bar" });
-  const tweetLang = inner.lang;
-  const uiLang = browserLang();
-  const canTranslate = !!tweetLang && tweetLang !== "und" && tweetLang !== uiLang;
-
-  function renderTranslateOffer() {
-    translateBar.replaceChildren(
-      h(
-        "button",
-        { class: "sx-translate-btn", onClick: doTranslate },
-        t("tweet.translateFrom", { lang: tweetLang }),
-      ),
-    );
-  }
-
-  async function doTranslate() {
-    const btn = translateBar.querySelector("button");
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = t("tweet.translating");
-    }
-    try {
-      const res = await translateTweet(inner.id);
-      text.replaceChildren(res.text);
-      translateBar.replaceChildren(
-        h(
-          "span",
-          { class: "sx-translate-info" },
-          t("tweet.translatedFrom", { lang: res.sourceLang ?? tweetLang }),
-        ),
-        h(
-          "button",
-          { class: "sx-translate-btn", onClick: restoreOriginal },
-          t("tweet.showOriginal"),
-        ),
-      );
-    } catch (err) {
-      toast(err.message);
-      renderTranslateOffer();
-    }
-  }
-
-  function restoreOriginal() {
-    text.replaceChildren(inner.text);
-    renderTranslateOffer();
-  }
-
-  if (canTranslate) renderTranslateOffer();
 
   const media = inner.media?.length
     ? h(
@@ -161,7 +176,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
       : null,
     header,
     text,
-    canTranslate ? translateBar : null,
+    canTranslate ? translateInfo : null,
     media,
     quoted,
     footer,

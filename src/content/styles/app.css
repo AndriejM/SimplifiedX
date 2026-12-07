@@ -608,31 +608,47 @@ html[data-sx-theme="dark"] {
   font-size: 17px;
 }
 
-/* Перевод (этап 5) */
-.sx-translate-bar {
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
+/* Перевод (этап 5): иконка-кнопка в правом верхнем углу карточки */
 .sx-translate-btn {
-  background: none;
-  border: none;
+  position: relative;
+  flex-shrink: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  color: var(--sx-accent);
-  font-size: 13px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--sx-muted);
   cursor: pointer;
 }
 
-.sx-translate-btn:hover {
-  text-decoration: underline;
+.sx-translate-btn:hover:not(:disabled) {
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent);
 }
 
 .sx-translate-btn:disabled {
-  color: var(--sx-muted);
   cursor: default;
-  text-decoration: none;
+}
+
+/* Идёт перевод: иконка скрыта, вместо неё спиннер */
+.sx-translate-btn--busy .sx-action-icon {
+  visibility: hidden;
+}
+
+.sx-translate-btn--busy::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--sx-border-strong);
+  border-top-color: var(--sx-accent);
+  border-radius: 50%;
+  animation: sx-spin 0.8s linear infinite;
 }
 
 .sx-translate-info {
