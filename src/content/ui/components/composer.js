@@ -228,6 +228,7 @@ export function openComposer(options = {}) {
   function close() {
     backdrop.remove();
     document.removeEventListener("keydown", onKeydown, true);
+    document.removeEventListener("paste", onPaste);
     emojiPicker.hide(); // снимаем слушатель «клик вне» пикера
     clearMedia(); // освобождаем objectURL превью
     if (active?.close === close) active = null;
@@ -310,6 +311,31 @@ export function openComposer(options = {}) {
     }
   }
 
+  // Вставка медиа из буфера обмена (Ctrl+V): скриншот, скопированная
+  // картинка/GIF или видеофайл из проводника. Если в буфере есть медиа —
+  // вставляем только его, текстовое содержимое буфера игнорируем (как в X:
+  // при копировании картинки со страницы буфер часто содержит ещё и URL).
+  function onPaste(e) {
+    // Фокус мог уйти на страницу под модалкой — там вставка не наша
+    if (e.target !== document.body && !backdrop.contains(e.target)) return;
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let files = [...dt.files].filter(isMediaFile);
+    if (!files.length) {
+      // Часть браузеров отдаёт картинку только через items
+      files = [...dt.items]
+        .map((it) => (it.kind === "file" ? it.getAsFile() : null))
+        .filter(isMediaFile);
+    }
+    if (!files.length) return; // в буфере только текст — вставляем как обычно
+    e.preventDefault();
+    for (const file of files) {
+      const err = addMediaFile(file);
+      if (err) toast(err);
+    }
+    updateCounter();
+  }
+
   // --- События ---
   function autoGrow() {
     textarea.style.height = "auto";
@@ -330,6 +356,7 @@ export function openComposer(options = {}) {
     if (e.target === backdrop) close();
   });
   document.addEventListener("keydown", onKeydown, true);
+  document.addEventListener("paste", onPaste);
 
   active = { close };
   updateCounter();
@@ -352,6 +379,16 @@ export function openComposer(options = {}) {
     });
 
   return { close };
+}
+
+// Файл подходит для вставки из буфера как медиа (фото/GIF/видео).
+// mediaKind считает «image» всё подряд, поэтому фильтруем явно: в буфере
+// может лежать, например, скопированный из проводника .txt.
+function isMediaFile(file) {
+  if (!file) return false;
+  const type = (file.type || "").toLowerCase();
+  if (type.startsWith("image/") || type.startsWith("video/")) return true;
+  return /\.(gif|png|jpe?g|webp|avif|mp4|webm|mov|m4v)$/i.test(file.name || "");
 }
 
 // Превью цитируемого/отвечаемого твита над полем ввода.
