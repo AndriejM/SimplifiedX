@@ -12,12 +12,14 @@ import { EMOJI_GROUPS } from "../emoji-data.js";
 // вставок и закрывается кликом вне, повторным кликом по кнопке или Escape
 // (Escape обрабатывает композер: сначала пикер, затем модалка).
 //
-// Попап — ребёнок .sx-modal и позиционируется абсолютно над футером:
-// внутри .sx-modal-body (overflow-y: auto) он обрезался бы прокруткой.
+// Попап — ребёнок .sx-modal и позиционируется абсолютно ПОД кнопкой (открывается
+// вниз от кнопки активации, не закрывая поле ввода): внутри .sx-modal-body
+// (overflow-y: auto) он обрезался бы прокруткой.
 
 export function createEmojiPicker({ onPick }) {
   let open = false;
   let activeGroup = 0;
+  let scrollHostEl = null; // контейнер прокрутки тела модалки (для пересчёта позиции)
 
   const tabsEl = h("div", { class: "sx-emoji-tabs" });
   const gridEl = h("div", { class: "sx-emoji-grid" });
@@ -86,7 +88,11 @@ export function createEmojiPicker({ onPick }) {
     popup.hidden = false;
     renderTabs();
     renderGrid();
+    position();
     document.addEventListener("mousedown", onDocMousedown, true);
+    scrollHostEl = button.closest(".sx-modal-body");
+    scrollHostEl?.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
   }
 
   function hide() {
@@ -94,6 +100,24 @@ export function createEmojiPicker({ onPick }) {
     open = false;
     popup.hidden = true;
     document.removeEventListener("mousedown", onDocMousedown, true);
+    scrollHostEl?.removeEventListener("scroll", position, true);
+    scrollHostEl = null;
+    window.removeEventListener("resize", position);
+  }
+
+  // Позиция привязана к кнопке: попап открывается вниз от неё (top/left —
+  // относительно модалки, она position: relative). Пересчитывается при
+  // прокрутке тела и ресайзе окна, чтобы stay-привязан к кнопке.
+  function position() {
+    const modal = button.closest(".sx-modal");
+    if (!modal) return;
+    const b = button.getBoundingClientRect();
+    const m = modal.getBoundingClientRect();
+    popup.style.top = `${Math.round(b.bottom - m.top + 6)}px`;
+    popup.style.left = `${Math.round(b.left - m.left)}px`;
+    // Не даём попапу уйти за низ вьюпорта — сетка сожмётся (overflow-y: auto)
+    const space = window.innerHeight - b.bottom - 12;
+    popup.style.maxHeight = `${Math.max(160, Math.min(320, space))}px`;
   }
 
   function toggle() {

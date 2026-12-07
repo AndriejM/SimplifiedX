@@ -1106,14 +1106,13 @@ html[data-sx-theme="dark"] {
   display: none;
 }
 
-/* Пикер эмодзи в композере: попап над футером модалки. Ребёнок .sx-modal
-   (position: relative), а не .sx-modal-body — прокрутка тела не обрезает
-   попап. Открывается кнопкой-смайликом рядом с кнопкой медиа. */
+/* Пикер эмодзи в композере: попап открывается ВНИЗ от кнопки-смайлика
+   (top/left выставляет JS из rect'а кнопки), поэтому не закрывает поле
+   ввода. Ребёнок .sx-modal (position: relative) — прокрутка .sx-modal-body
+   не обрезает попап. */
 
 .sx-emoji-popup {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
+  position: absolute; /* top/left задаёт position() в emoji-picker.js */
   z-index: 10;
   width: 340px;
   max-width: calc(100% - 24px);
@@ -1136,6 +1135,7 @@ html[data-sx-theme="dark"] {
   padding: 6px 8px;
   border-bottom: 1px solid var(--sx-border);
   overflow-x: auto;
+  flex-shrink: 0;
 }
 
 .sx-emoji-tab {
@@ -1165,6 +1165,7 @@ html[data-sx-theme="dark"] {
   gap: 2px;
   padding: 8px;
   max-height: 240px;
+  min-height: 0; /* сжимается, если попапу не хватает места по высоте */
   overflow-y: auto;
 }
 
