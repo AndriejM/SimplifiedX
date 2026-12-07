@@ -1,17 +1,34 @@
 import { h } from "../dom.js";
-import { t } from "../../../shared/i18n.js";
+import { t, tPlural } from "../../../shared/i18n.js";
 import { tweetCard } from "../components/tweet-card.js";
 import { getFollowingTimeline, getForYouTimeline } from "../../api/timeline.js";
 
 // Страница «Лента»: вкладки «Подписки» / «Для тебя»,
 // бесконечный скролл по cursor-bottom.
+//
+// Плюс опрос новых твитов по таймеру (как оригинальный X и OldTwitter):
+// каждые NEW_TWEETS_POLL_MS тянем первую страницу активной ленты и, если
+// появились твиты, которых ещё нет в списке, показываем над лентой кнопку
+// «Показать N новых твитов». По клику лента перезагружается с начала.
 
 const FEEDS = {
   following: { labelKey: "home.following", load: getFollowingTimeline },
   forYou: { labelKey: "home.forYou", load: getForYouTimeline },
 };
 
+// Как часто проверять появление новых твитов (мс).
+const NEW_TWEETS_POLL_MS = 60_000;
+
+// Таймер опроса — на уровне модуля: renderHome вызывается заново при каждой
+// свежей отрисовке страницы (истёк кеш, публикация твита), поэтому предыдущий
+// таймер гасим, чтобы не накапливать дубли. Пока страница лежит в кеше
+// страниц (неактивна), таймер продолжает тикать, но ничего не делает —
+// проверку root.isConnected пропускает.
+let homePollTimer = null;
+
 export function renderHome(root) {
+  if (homePollTimer) clearInterval(homePollTimer);
+
   let activeFeed = "following";
   let cursor = null;
   let loading = false;
@@ -20,12 +37,60 @@ export function renderHome(root) {
   // но не завершившиеся запросы (иначе их ответ попадёт в список другой
   // вкладки). Та же схема, что в pages/notifications.js.
   let generation = 0;
+  // id твитов, уже отрисованных в списке. Нужны опросу, чтобы считать только
+  // по-настоящему новые. Берём tweet.id (для ретвита — id самой записи
+  // ретвита, а не оригинального твита) — та же дедупликация, что в OldTwitter.
+  const shownIds = new Set();
+  // Сколько новых твитов нашёл опрос (0 — кнопка скрыта).
+  let newCount = 0;
 
   const status = h("p", { class: "sx-status sx-muted" });
   const list = h("div", { class: "sx-tweet-list" });
   const tabs = h("div", { class: "sx-tabs" });
   const sentinelHint = h("span", {});
   const sentinel = h("div", { class: "sx-sentinel" }, sentinelHint);
+
+  // Кнопка «Показать N новых твитов» над лентой (скрыта, когда newCount = 0).
+  const newTweetsBtn = h("button", {
+    class: "sx-new-tweets",
+    onClick: () => {
+      newCount = 0;
+      renderNewTweetsButton();
+      load(false); // перезагружаем ленту с начала
+      window.scrollTo(0, 0);
+    },
+  });
+  newTweetsBtn.hidden = true;
+
+  function renderNewTweetsButton() {
+    if (newCount > 0) {
+      newTweetsBtn.textContent = tPlural("home.newTweets", newCount, {
+        count: newCount,
+      });
+      newTweetsBtn.hidden = false;
+    } else {
+      newTweetsBtn.hidden = true;
+    }
+  }
+
+  // Опрос: тянем первую страницу активной ленты и считаем твиты, которых ещё
+  // нет в списке. Best-effort: ошибки глотаем — повторим на следующем тике.
+  async function pollNewTweets() {
+    // Не опрашиваем, пока страницы нет в DOM (лежит в кеше страниц) или вкладка
+    // в фоне, и не вмешиваемся в уже идущую загрузку.
+    if (!root.isConnected || document.hidden || loading) return;
+    const feedKey = activeFeed;
+    try {
+      const { tweets } = await FEEDS[feedKey].load(null);
+      // Пока ждали ответ, вкладку переключили или началась загрузка —
+      // результат уже неактуален.
+      if (activeFeed !== feedKey || loading) return;
+      newCount = tweets.filter((tw) => !shownIds.has(tw.id)).length;
+      renderNewTweetsButton();
+    } catch {
+      /* best-effort: опрос не критичен */
+    }
+  }
 
   // Бесконечный скролл: когда sentinel у нижнего края экрана (с запасом
   // rootMargin) и есть cursor-bottom — грузим следующую страницу.
@@ -75,14 +140,25 @@ export function renderHome(root) {
     if (append && loading) return;
     const gen = ++generation;
     loading = true;
+    // Свежая загрузка (переключение вкладки / первый вход / перезагрузка после
+    // кнопки «показать новые»): показываем свежую ленту, поэтому сбрасываем
+    // счётчик новых твитов и прячем кнопку.
+    if (!append) {
+      newCount = 0;
+      renderNewTweetsButton();
+    }
     sentinelHint.textContent = append ? t("common.loading") : "";
     status.textContent = append ? "" : t("home.loadingFeed");
     try {
       const { tweets, cursorBottom } = await FEEDS[activeFeed].load(cursor);
       if (gen !== generation) return; // устаревший ответ — отбрасываем
       cursor = cursorBottom;
-      if (!append) list.replaceChildren();
+      if (!append) {
+        list.replaceChildren();
+        shownIds.clear();
+      }
       list.append(...tweets.map(tweetCard));
+      for (const tw of tweets) shownIds.add(tw.id);
       status.textContent = tweets.length
         ? t("home.shownCount", { count: list.children.length })
         : t("home.noTweets");
@@ -102,9 +178,11 @@ export function renderHome(root) {
   root.append(
     h("h1", { class: "sx-page-title" }, t("home.title")),
     tabs,
+    newTweetsBtn,
     status,
     list,
     sentinel,
   );
   load(false);
+  homePollTimer = setInterval(pollNewTweets, NEW_TWEETS_POLL_MS);
 }

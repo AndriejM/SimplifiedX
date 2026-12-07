@@ -40,6 +40,10 @@ const dictionaries = {
     "home.loadingFeed": "Loading feed...",
     "home.shownCount": "Tweets shown: {count}",
     "home.noTweets": "No tweets",
+    "home.newTweets": {
+      one: "Show {count} new post",
+      other: "Show {count} new posts",
+    },
 
     // Закладки
     "bookmarks.title": "Bookmarks",
@@ -238,6 +242,11 @@ const dictionaries = {
     "home.loadingFeed": "Загрузка ленты...",
     "home.shownCount": "Показано твитов: {count}",
     "home.noTweets": "Твитов нет",
+    "home.newTweets": {
+      one: "Показать {count} новый твит",
+      few: "Показать {count} новых твита",
+      many: "Показать {count} новых твитов",
+    },
 
     // Закладки
     "bookmarks.title": "Закладки",
@@ -433,11 +442,45 @@ export function getLanguage() {
   return currentLanguage;
 }
 
+// Категория множественного числа для количества n.
+// В русском три формы (one/few/many), в английском — две (one/other).
+function pluralCategory(lang, n) {
+  if (lang === "ru") {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return "one"; // 1, 21, 31...
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20))
+      return "few"; // 2–4, 22–24...
+    return "many"; // 5–20, 25–31...
+  }
+  return n === 1 ? "one" : "other";
+}
+
 // Перевод строки с подстановкой {placeholder}.
 export function t(key, params = {}) {
   const dict = dictionaries[currentLanguage] ?? dictionaries.en;
   let str = dict[key] ?? dictionaries.en[key] ?? key;
+  // Склоняемые ключи хранятся объектом форм (см. tPlural) — если t() вызвали
+  // на таком ключе, возвращаем сам ключ, а не объект.
+  if (typeof str !== "string") str = key;
   if (params && typeof str === "string") {
+    str = str.replace(/\{(\w+)\}/g, (match, name) =>
+      params[name] !== undefined ? String(params[name]) : match,
+    );
+  }
+  return str;
+}
+
+// Перевод с выбором формы по количеству: tPlural(key, count).
+// Склоняемые записи словаря — объект { one, few?, many?, other }.
+export function tPlural(key, count, params = {}) {
+  const dict = dictionaries[currentLanguage] ?? dictionaries.en;
+  const forms = dict[key] ?? dictionaries.en[key];
+  if (!forms || typeof forms !== "object") return t(key, params);
+  const cat = pluralCategory(currentLanguage, count);
+  let str = forms[cat] ?? forms.other ?? forms.few ?? forms.many ?? forms.one;
+  if (typeof str !== "string") return t(key, params);
+  if (params) {
     str = str.replace(/\{(\w+)\}/g, (match, name) =>
       params[name] !== undefined ? String(params[name]) : match,
     );

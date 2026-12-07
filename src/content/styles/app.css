@@ -256,6 +256,32 @@ html[data-sx-theme="dark"] {
   border-bottom-color: var(--sx-accent);
 }
 
+/* Кнопка «Показать N новых твитов» над лентой */
+.sx-new-tweets {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border: none;
+  border-bottom: 1px solid var(--sx-border);
+  background: var(--sx-accent-soft);
+  color: var(--sx-accent);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sx-new-tweets:hover {
+  background: var(--sx-accent-softer);
+}
+
+/* display:block перебивает UA-стиль [hidden] — дублируем явно (как у
+   .sx-composer-media выше) */
+.sx-new-tweets[hidden] {
+  display: none;
+}
+
 /* Кнопки */
 .sx-button {
   display: block;
