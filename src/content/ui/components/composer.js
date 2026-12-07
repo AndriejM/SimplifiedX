@@ -11,6 +11,7 @@ import {
   MEDIA_LIMITS,
 } from "../../api/media.js";
 import { photoIcon } from "../icons.js";
+import { createEmojiPicker } from "./emoji-picker.js";
 
 // Модальный композер (этап 4): новый твит, ответ, цитирование.
 //
@@ -102,6 +103,22 @@ export function openComposer(options = {}) {
     updateCounter();
   });
 
+  // --- Эмодзи: пикер с выбором смайлов (как в OldTwitter) ---
+  const emojiPicker = createEmojiPicker({ onPick: insertEmoji });
+
+  // Вставить эмодзи в позицию курсора (заменяет выделение, если оно есть).
+  // Попап остаётся открытым — можно вставить несколько эмодзи подряд.
+  function insertEmoji(emoji) {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    textarea.value = textarea.value.slice(0, start) + emoji + textarea.value.slice(end);
+    const pos = start + emoji.length; // UTF-16: суррогатная пара = 2
+    textarea.focus();
+    textarea.setSelectionRange(pos, pos);
+    updateCounter();
+    autoGrow();
+  }
+
   const modal = h(
     "div",
     { class: "sx-modal", role: "dialog", ariaModal: "true" },
@@ -126,11 +143,15 @@ export function openComposer(options = {}) {
           "div",
           { class: "sx-composer-tools" },
           mediaBtn,
+          emojiPicker.button,
           h("div", { class: "sx-composer-counter-wrap" }, counter, noteHint),
         ),
         postBtn,
       ),
     ),
+    // Попап эмодзи — ребёнок модалки (позиционируется абсолютно над
+    // футером), а не тела: тело прокручивается и обрезал бы попап.
+    emojiPicker.popup,
   );
 
   const backdrop = h("div", { class: "sx-modal-backdrop" }, modal);
@@ -206,6 +227,7 @@ export function openComposer(options = {}) {
   function close() {
     backdrop.remove();
     document.removeEventListener("keydown", onKeydown, true);
+    emojiPicker.hide(); // снимаем слушатель «клик вне» пикера
     clearMedia(); // освобождаем objectURL превью
     if (active?.close === close) active = null;
   }
@@ -278,6 +300,11 @@ export function openComposer(options = {}) {
   function onKeydown(e) {
     if (e.key === "Escape") {
       e.stopPropagation();
+      // Сначала закрываем попап эмодзи, и только потом — модалку
+      if (emojiPicker.isOpen()) {
+        emojiPicker.hide();
+        return;
+      }
       close();
     }
   }

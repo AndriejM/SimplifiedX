@@ -140,12 +140,23 @@ const dictionaries = {
     "composer.previewReply": "Reply",
     "composer.button": "Post",
     "composer.addMedia": "Add media",
+    "composer.addEmoji": "Add emoji",
     "composer.uploadingMedia": "Uploading media…",
     "composer.mediaProcessing": "Processing…",
     "composer.mediaTooManyImages": "Up to 4 photos per post",
     "composer.mediaSingleVideo": "Only one video or GIF per post",
     "composer.mediaNoMix": "Can't mix video/GIF with photos",
     "composer.mediaTooLarge": "File is too large (max {size})",
+
+    // Эмодзи (пикер композера)
+    "emoji.cat.smileys": "Faces",
+    "emoji.cat.people": "People",
+    "emoji.cat.animals": "Animals",
+    "emoji.cat.food": "Food",
+    "emoji.cat.activity": "Activity",
+    "emoji.cat.travel": "Travel",
+    "emoji.cat.objects": "Objects",
+    "emoji.cat.symbols": "Symbols",
 
     // Скачивание
     "download.title": "Download",
@@ -343,12 +354,23 @@ const dictionaries = {
     "composer.previewReply": "Ответ",
     "composer.button": "Написать",
     "composer.addMedia": "Добавить медиа",
+    "composer.addEmoji": "Эмодзи",
     "composer.uploadingMedia": "Загрузка медиа…",
     "composer.mediaProcessing": "Обработка…",
     "composer.mediaTooManyImages": "Не больше 4 фото в твите",
     "composer.mediaSingleVideo": "Только одно видео или GIF в твите",
     "composer.mediaNoMix": "Нельзя смешивать видео/GIF с фото",
     "composer.mediaTooLarge": "Файл слишком большой (макс. {size})",
+
+    // Эмодзи (пикер композера)
+    "emoji.cat.smileys": "Смайлы",
+    "emoji.cat.people": "Люди",
+    "emoji.cat.animals": "Животные",
+    "emoji.cat.food": "Еда",
+    "emoji.cat.activity": "Активность",
+    "emoji.cat.travel": "Путешествия",
+    "emoji.cat.objects": "Предметы",
+    "emoji.cat.symbols": "Символы",
 
     // Скачивание
     "download.title": "Скачать",
