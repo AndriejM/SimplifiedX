@@ -1,4 +1,5 @@
 import { graphqlPost, apiPost } from "./client.js";
+import { assertNotLimited } from "./rateLimit.js";
 import { Q } from "./queries.js";
 
 // Действия с твитами (GraphQL-мутации) и с пользователями (REST v1.1).
@@ -23,7 +24,9 @@ export const bookmark = tweetAction(Q.bookmark);
 export const unbookmark = tweetAction(Q.unbookmark);
 
 function restPost(path, fields) {
-  return apiPost(path, fields, { json: false });
+  // Rate-limit (этап 2): не долбим эндпоинт, пока действует лимит
+  assertNotLimited(path);
+  return apiPost(path, fields, { json: false, rateLimitKey: path });
 }
 
 export function followUser(screenName) {

@@ -129,6 +129,13 @@ const dictionaries = {
     "composer.previewQuote": "Quoted post",
     "composer.previewReply": "Reply",
     "composer.button": "Post",
+    "composer.addMedia": "Add media",
+    "composer.uploadingMedia": "Uploading media…",
+    "composer.mediaProcessing": "Processing…",
+    "composer.mediaTooManyImages": "Up to 4 photos per post",
+    "composer.mediaSingleVideo": "Only one video or GIF per post",
+    "composer.mediaNoMix": "Can't mix video/GIF with photos",
+    "composer.mediaTooLarge": "File is too large (max {size})",
 
     // Скачивание
     "download.title": "Download",
@@ -152,11 +159,19 @@ const dictionaries = {
     "api.userNotFound": "viewerQuery: user data not received",
     "api.staleQueryId":
       "Request {operation} failed (404): queryId is likely outdated — update it in queries.js",
+    "api.rateLimited": "Rate limit exceeded — retry after {time}",
+    "api.rateLimitedNoTime": "Rate limit exceeded — retry later",
 
     // Публикация
     "compose.emptyError": "Post can't be empty",
     "compose.emptyResponse": "Empty API response when posting",
     "compose.unexpectedResponse": "Unexpected API response when posting",
+
+    // Загрузка медиа
+    "media.uploadFailed": "Media upload failed (HTTP {status})",
+    "media.noMediaId": "X didn't return a media ID",
+    "media.processingTimeout": "Media processing timed out",
+    "media.processingFailed": "X rejected the media (code {code})",
 
     // Перевод
     "translate.unavailable":
@@ -306,6 +321,13 @@ const dictionaries = {
     "composer.previewQuote": "Цитируемый твит",
     "composer.previewReply": "Ответ",
     "composer.button": "Написать",
+    "composer.addMedia": "Добавить медиа",
+    "composer.uploadingMedia": "Загрузка медиа…",
+    "composer.mediaProcessing": "Обработка…",
+    "composer.mediaTooManyImages": "Не больше 4 фото в твите",
+    "composer.mediaSingleVideo": "Только одно видео или GIF в твите",
+    "composer.mediaNoMix": "Нельзя смешивать видео/GIF с фото",
+    "composer.mediaTooLarge": "Файл слишком большой (макс. {size})",
 
     // Скачивание
     "download.title": "Скачать",
@@ -329,11 +351,19 @@ const dictionaries = {
     "api.userNotFound": "viewerQuery: данные пользователя не получены",
     "api.staleQueryId":
       "Запрос {operation} не сработал (404): queryId, вероятно, устарел — обнови его в queries.js",
+    "api.rateLimited": "Превышен лимит запросов — повторите после {time}",
+    "api.rateLimitedNoTime": "Превышен лимит запросов — повторите позже",
 
     // Публикация
     "compose.emptyError": "Твит не может быть пустым",
     "compose.emptyResponse": "Пустой ответ API при публикации",
     "compose.unexpectedResponse": "Неожиданный ответ API при публикации",
+
+    // Загрузка медиа
+    "media.uploadFailed": "Не удалось загрузить медиа (HTTP {status})",
+    "media.noMediaId": "X не вернул ID медиа",
+    "media.processingTimeout": "Обработка медиа не завершилась",
+    "media.processingFailed": "X отклонил медиа (код {code})",
 
     // Перевод
     "translate.unavailable":

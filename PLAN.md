@@ -144,8 +144,13 @@
       (реализованы в рамках этапа 1)
 - [x] Follow/Unfollow (`friendships/create|cancel`), Block/Unblock
       (реализованы в рамках этапа 1)
-- [ ] Rate-limit handling (подтверждение блокировки и тосты об ошибках
-      уже есть)
+- [x] Rate-limit handling: учёт `x-rate-limit-reset`/`remaining` для мутаций
+      (`api/rateLimit.js`) — при 429 / GraphQL-кодах 88/130 клиент запоминает
+      время сброса по ключу операции (имя мутации / путь REST-эндпоинта) и до
+      сброса не отправляет мутации под этим ключом: сразу понятная ошибка
+      «Превышен лимит запросов — повторите после HH:MM» вместо сжигания
+      запросов. Покрывает лайк/ретвит/закладки/публикацию/подписки/блоки;
+      у перевода (этап 5) свой backoff был уже раньше
 
 ### Этап 3 — Уведомления (готово)
 - [x] `/i/api/2/notifications/all.json` + `mentions.json`, пагинация
@@ -165,7 +170,31 @@
       Premium-подписку аккаунта)
 - [x] Ответы (in_reply_to_tweet_id) и цитирование (attachment_url):
       кнопка «Ответить» в карточке/уведомлениях, «Цитировать» в меню твита
-- [ ] Загрузка медиа (media_library endpoint) — позже
+- [x] Загрузка медиа (v1.1 `upload.<host>/1.1/media/upload.json`:
+      INIT → APPEND чанками по ~1 МБ → FINALIZE → STATUS-опрос обработки;
+      форма сверена с OldTwitter 1.9.12): в композере кнопка «Добавить
+      медиа», превью фото/GIF/видео с удалением, прогресс загрузки по
+      каждому файлу; лимиты X — до 4 фото (≤5 МБ) либо одно видео/GIF
+      (≤512 МБ / ≤15 МБ), без смешивания; media_id → CreateTweet
+      `media.media_entities`; твит без текста — допустим, если есть медиа;
+      уже загруженные mediaId кешируются (повторная попытка после ошибки
+      не перекачивает файлы); сетевые сбои — ретраи с backoff
+- [x] Заголовок `x-client-transaction-id` (tx) для всех мутаций
+      (`api/txId.js` — порт пакета Lqm1/x-client-transaction-id, MIT):
+      без валидного tx анти-автоматизация X молча отбрасывает медиа и
+      превращает твит в tombstone (api.x.com → 200 + rest_id, но твит
+      удаляется) либо отдаёт жёсткий 344 (same-origin). Сессия: документ
+      `/i/jf/` один раз (vk_bytes + ключ анимации спиннера, TTL 5 мин),
+      новый tx на каждую мутацию; при 344 — инвалидация сессии и повтор со
+      следующим кандидатом tx-пути (канонический `/graphql/<id>/<op>`,
+      затем полный путь запроса). Проверено живьём 2026-12-07: твит с
+      картинкой создаётся и остаётся
+
+Примечание: только что опубликованный твит появляется в ленте через пару
+секунд — это задержка консистентности таймлайнов X (HomeLatestTimeline не
+включает твит мгновенно), а не кеш расширения: после публикации кеш ленты
+сбрасывается (`invalidatePages`), следующий рендер тянет свежие данные.
+Зафиксировано 2026-12-07, оставлено как есть.
 
 ### Этап 5 — Перевод
 - [x] Определение языка твита (`legacy.lang`) vs язык браузера
@@ -241,6 +270,7 @@ Authorization: Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puT
 x-csrf-token: <cookie ct0>
 x-twitter-auth-type: OAuth2Session
 x-twitter-active-user: yes
+x-client-transaction-id: <tx — генерируется на каждую мутацию, api/txId.js>
 credentials: include
 ```
 
@@ -277,6 +307,16 @@ credentials: include
   ошибок, твит НЕ создаётся). Новый требует 8 relay-провайдеров
   (`RELAY_PROVIDERS` в compose.js); ответ «тощий» — только
   `create_tweet.tweet_results.{id,rest_id}`.
+- **Все мутации** требуют заголовок `x-client-transaction-id` (tx). Без
+  него анти-автоматизация X: same-origin `/i/api/graphql` → жёсткий 344;
+  `api.<hostname>/graphql` → 200 + rest_id, но медиа молча отбрасывается и
+  твит превращается в tombstone (удаляется). tx генерирует `txId.js`:
+  vk_bytes из `<meta name="twitter-site-verification">` документа `/i/jf/`
+  + ключ анимации спиннера загрузки (CubicBezier из gfx::Cubic) + sha256 от
+  `` `${METHOD}!${path}!${ts}obfiowerehiring${animKey}` ``; индексы байтов
+  извлекаются из бандла динамически (ротируются). Сессия кэшируется на
+  5 мин; при 344 — `invalidateTxSession()` и повтор. Проверено живьём
+  2026-12-07.
 - **UserByScreenName** — новая схема: переменные `screenName` (camelCase) +
   `withIdentity` + 2 relay-провайдера; ответ по пути
   `data.user_result_by_screen_name.result` (парсер помнит и старую форму
@@ -297,6 +337,7 @@ credentials: include
 | Разблокировать | `/i/api/1.1/blocks/destroy.json` (POST `user_id=`) |
 | Перевод | `/i/api/1.1/strato/column/None/tweetId=<id>,destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet` |
 | Перевод (fallback) | `https://api.x.com/1.1/translations/show.json?id=<id>&dest=<lang>&...` |
+| Загрузка медиа | `https://upload.x.com/1.1/media/upload.json` (INIT/APPEND/FINALIZE/STATUS, см. `api/media.js`) |
 
 ### Форма данных твита (GraphQL)
 Ответы содержат `legacy`-объекты (обратная совместимость) + новые поля:
@@ -334,7 +375,8 @@ Tweet, что и GraphQL-твиты.
 | Риск | Митигация |
 |---|---|
 | Хэши queryId меняются при деплоях X | Реестр в одном файле; процесс обновления в README; позже — авто-извлечение. Обновление 2026-12: мутации переименованы (BookmarkAdd и т.п.), переменная tweetId вместо tweet_id, база api.x.com/graphql (старый роутер /i/api/graphql не содержит часть новых операций — 404) |
-| Rate-limit (особенно перевод) | Учёт `x-rate-limit-*` заголовков, кэш, бэoff |
+| Rate-limit (особенно перевод) | Учёт `x-rate-limit-*` заголовков (`api/rateLimit.js`): мутации не отправляются до сброса лимита, понятная ошибка со временем; кэш переводов, backoff strato |
+| Анти-автоматизация X удаляет записи без tx (твиты с медиа → tombstone, same-origin → 344) | `api/txId.js` генерирует `x-client-transaction-id` на каждую мутацию (сессия 5 мин); при 344 — инвалидация сессии + повтор со следующим tx-путём; при сбое генерации — отправка без tx с предупреждением в консоль |
 | Изменение формы GraphQL-ответов | Парсер с фallback'ами legacy/новый формат |
 | Частичные ошибки GraphQL (200 + data + errors[], напр. DecodeException на вложенном поле) | Чтения терпимы (`allowPartial` в client.js): при наличии data рендерим без «битых» полей; мутации строги — нет «тихого успеха» |
 | Блокировка оригинала ломает служебные страницы | Исключения (`/i/flow/*`) + `?original=true` |

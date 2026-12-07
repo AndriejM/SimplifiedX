@@ -4,6 +4,13 @@ import { toast } from "../toast.js";
 import { createTweet, weightedLength } from "../../api/compose.js";
 import { getCurrentUser } from "../../api/user.js";
 import { invalidatePages } from "../app.js";
+import {
+  uploadMedia,
+  mediaKind,
+  validateMedia,
+  MEDIA_LIMITS,
+} from "../../api/media.js";
+import { photoIcon } from "../icons.js";
 
 // Модальный композер (этап 4): новый твит, ответ, цитирование.
 //
@@ -61,6 +68,40 @@ export function openComposer(options = {}) {
     isReply ? t("composer.titleReply") : t("composer.post"),
   );
 
+  // --- Медиа (этап 4): фото/GIF/видео ---
+  // mediaItems: { file, kind, url (objectURL), mediaId (после загрузки),
+  //               el, statusEl }. Загруженные mediaId кешируются — при
+  // повторной попытке публикации файл не загружается заново (как в
+  // OldTwitter: dataset.mediaId).
+  const mediaItems = [];
+  const mediaStrip = h("div", { class: "sx-composer-media", hidden: true });
+  const fileInput = h("input", {
+    type: "file",
+    name: "sx-composer-media",
+    class: "sx-composer-file-input",
+    accept: "image/*,video/mp4,video/webm,.gif,.mp4,.webm,.mov",
+    multiple: true,
+  });
+  const mediaBtn = h(
+    "button",
+    {
+      class: "sx-composer-media-btn",
+      title: t("composer.addMedia"),
+      "aria-label": t("composer.addMedia"),
+      onClick: () => fileInput.click(),
+    },
+    photoIcon(),
+  );
+  fileInput.addEventListener("change", () => {
+    const files = [...fileInput.files];
+    fileInput.value = ""; // повторный выбор того же файла
+    for (const file of files) {
+      const err = addMediaFile(file);
+      if (err) toast(err);
+    }
+    updateCounter();
+  });
+
   const modal = h(
     "div",
     { class: "sx-modal", role: "dialog", ariaModal: "true" },
@@ -76,10 +117,17 @@ export function openComposer(options = {}) {
       h("div", { class: "sx-composer-author" }, avatar, authorName),
       context,
       textarea,
+      mediaStrip,
+      fileInput,
       h(
         "div",
         { class: "sx-composer-footer" },
-        h("div", { class: "sx-composer-counter-wrap" }, counter, noteHint),
+        h(
+          "div",
+          { class: "sx-composer-tools" },
+          mediaBtn,
+          h("div", { class: "sx-composer-counter-wrap" }, counter, noteHint),
+        ),
         postBtn,
       ),
     ),
@@ -95,7 +143,9 @@ export function openComposer(options = {}) {
     counter.textContent = String(Math.max(remaining, -99999));
     counter.classList.toggle("sx-composer-counter--over", remaining < 0);
     noteHint.hidden = remaining >= 0;
-    postBtn.disabled = !textarea.value.trim() || posting;
+    // Публиковать можно и без текста, если есть медиа
+    postBtn.disabled =
+      (!textarea.value.trim() && mediaItems.length === 0) || posting;
   }
 
   // --- Публикация ---
@@ -103,12 +153,17 @@ export function openComposer(options = {}) {
   async function post() {
     if (posting) return;
     const text = textarea.value.trim();
-    if (!text) return;
+    if (!text && mediaItems.length === 0) return;
     posting = true;
     postBtn.disabled = true;
     postBtn.textContent = t("composer.posting");
     try {
-      const tweet = await createTweet({ text, replyTo, quoteUrl });
+      let mediaIds = [];
+      if (mediaItems.length) {
+        postBtn.textContent = t("composer.uploadingMedia");
+        mediaIds = await uploadAllMedia();
+      }
+      const tweet = await createTweet({ text, replyTo, quoteUrl, mediaIds });
       // Сбрасываем кеш ленты: новый твит должен появиться при следующем
       // просмотре (а если пользователь сейчас на ленте — она перерисуется).
       invalidatePages(["/", "/home"]);
@@ -123,11 +178,101 @@ export function openComposer(options = {}) {
     }
   }
 
+  // Загрузить всё незагруженное медиа (последовательно). Уже загруженные
+  // файлы (есть mediaId) не трогаем — при повторной попытке после ошибки
+  // некачественная загрузка не повторяется.
+  async function uploadAllMedia() {
+    const ids = [];
+    for (const item of mediaItems) {
+      if (!item.mediaId) {
+        item.statusEl.hidden = false;
+        item.statusEl.textContent = "0%";
+        item.mediaId = await uploadMedia(item.file, {
+          onProgress: ({ phase, progress }) => {
+            item.statusEl.textContent =
+              phase === "processing"
+                ? t("composer.mediaProcessing")
+                : `${progress}%`;
+          },
+        });
+      }
+      ids.push(item.mediaId);
+      item.statusEl.hidden = true;
+    }
+    return ids;
+  }
+
   // --- Закрытие ---
   function close() {
     backdrop.remove();
     document.removeEventListener("keydown", onKeydown, true);
+    clearMedia(); // освобождаем objectURL превью
     if (active?.close === close) active = null;
+  }
+
+  // --- Медиа: добавление/удаление ---
+
+  // Добавить файл. Возвращает текст ошибки (лимиты X) или null.
+  function addMediaFile(file) {
+    const kind = mediaKind(file);
+    const err = validateMedia(file);
+    if (err) return err;
+
+    // Правила X: видео/GIF — не больше одного и не смешивается с фото
+    if (kind !== "image") {
+      if (mediaItems.some((m) => m.kind !== "image")) {
+        return t("composer.mediaSingleVideo");
+      }
+      if (mediaItems.length) clearMedia(); // фото заменяются видео/GIF
+    } else if (mediaItems.some((m) => m.kind !== "image")) {
+      return t("composer.mediaNoMix");
+    }
+
+    const limit = MEDIA_LIMITS[kind];
+    if (mediaItems.length >= limit.maxCount) {
+      return kind === "image"
+        ? t("composer.mediaTooManyImages")
+        : t("composer.mediaSingleVideo");
+    }
+
+    const item = { file, kind, mediaId: null };
+    item.url = URL.createObjectURL(file);
+    item.statusEl = h("span", { class: "sx-composer-media-status", hidden: true });
+    item.el = h(
+      "div",
+      { class: "sx-composer-media-item" },
+      kind === "video"
+        ? h("video", { src: item.url, muted: true, playsInline: true, preload: "metadata" })
+        : h("img", { src: item.url, alt: "" }),
+      item.statusEl,
+      h("button", {
+        class: "sx-composer-media-remove",
+        text: "✕",
+        title: t("common.close"),
+        onClick: () => removeMedia(item),
+      }),
+    );
+    mediaItems.push(item);
+    mediaStrip.append(item.el);
+    mediaStrip.hidden = false;
+    return null;
+  }
+
+  function removeMedia(item) {
+    const idx = mediaItems.indexOf(item);
+    if (idx === -1) return;
+    mediaItems.splice(idx, 1);
+    URL.revokeObjectURL(item.url);
+    item.el.remove();
+    mediaStrip.hidden = mediaItems.length === 0;
+    updateCounter(); // состояние кнопки публикации (текст/медиа)
+  }
+
+  function clearMedia() {
+    for (const item of mediaItems) URL.revokeObjectURL(item.url);
+    mediaItems.length = 0;
+    mediaStrip.replaceChildren();
+    mediaStrip.hidden = true;
   }
 
   function onKeydown(e) {

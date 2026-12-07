@@ -7,6 +7,8 @@
 // Все запросы однодоменные (с x.com), поэтому CORS не мешает.
 
 import { t } from "../../shared/i18n.js";
+import { noteRateLimit, assertNotLimited } from "./rateLimit.js";
+import { getTransactionId, invalidateTxSession } from "./txId.js";
 
 // Публичный токен веб-клиента X (тот же, что использует сам x.com в браузере)
 const BEARER_TOKEN =
@@ -28,7 +30,7 @@ function csrfToken() {
   return match ? match[1] : "";
 }
 
-function authHeaders(extra = {}) {
+export function authHeaders(extra = {}) {
   return {
     authorization: `Bearer ${BEARER_TOKEN}`,
     "x-csrf-token": csrfToken(),
@@ -44,7 +46,11 @@ function authHeaders(extra = {}) {
 // (default_banner_media_results у списков). Если данные есть — не падаем:
 // страницы рендерятся без этих полей. Мутации идут строго (иначе «тихий
 // успех» при частично провалившейся операции).
-async function parseResponse(res, { allowPartial = false } = {}) {
+//
+// rateLimitKey — ключ для учёта rate-limit (имя операции/путь эндпоинта):
+// при 429 или GraphQL-кодах 88/130 лимит запоминается (rateLimit.js), а
+// вместо «HTTP 429» бросается понятная ошибка со временем сброса.
+async function parseResponse(res, { allowPartial = false, rateLimitKey = null } = {}) {
   let data;
   try {
     data = await res.json();
@@ -62,6 +68,27 @@ async function parseResponse(res, { allowPartial = false } = {}) {
   if (error?.code === 32) {
     throw new ApiError(t("api.notLoggedIn"));
   }
+  // Rate-limit: HTTP 429, GraphQL-коды 88/130 («Rate limit exceeded») или
+  // remaining=0 вместе с ошибкой. Для чтений с partial-data не считаем
+  // ошибкой (данные есть — рендерим).
+  const willError = error && (!allowPartial || !data?.data);
+  const rateLimited =
+    res.status === 429 ||
+    (willError &&
+      (error?.code === 88 ||
+        error?.code === 130 ||
+        rl.rateLimitRemaining === "0"));
+  if (rateLimited) {
+    if (rateLimitKey) noteRateLimit(rateLimitKey, rl.rateLimitReset);
+    throw new ApiError(
+      rl.rateLimitReset
+        ? t("api.rateLimited", {
+            time: new Date(rl.rateLimitReset * 1000).toLocaleTimeString(),
+          })
+        : t("api.rateLimitedNoTime"),
+      { code: error?.code, status: res.status, ...rl },
+    );
+  }
   if (error && (!allowPartial || !data?.data)) {
     throw new ApiError(error.message || t("api.error", { code: error.code }), {
       code: error.code,
@@ -75,30 +102,31 @@ async function parseResponse(res, { allowPartial = false } = {}) {
   return data;
 }
 
-export async function apiGet(path, { allowPartial = false } = {}) {
+export async function apiGet(path, { allowPartial = false, rateLimitKey = null } = {}) {
   const res = await fetch(path, {
     headers: authHeaders(),
     credentials: "include",
   });
-  return parseResponse(res, { allowPartial });
+  return parseResponse(res, { allowPartial, rateLimitKey });
 }
 
 export async function apiPost(
   path,
   body,
-  { json = true, allowPartial = false } = {},
+  { json = true, allowPartial = false, rateLimitKey = null, headers = {} } = {},
 ) {
   const res = await fetch(path, {
     method: "POST",
-    headers: authHeaders(
-      json
+    headers: authHeaders({
+      ...(json
         ? { "content-type": "application/json" }
-        : { "content-type": "application/x-www-form-urlencoded" },
-    ),
+        : { "content-type": "application/x-www-form-urlencoded" }),
+      ...headers,
+    }),
     credentials: "include",
     body: json ? JSON.stringify(body) : new URLSearchParams(body).toString(),
   });
-  return parseResponse(res, { allowPartial });
+  return parseResponse(res, { allowPartial, rateLimitKey });
 }
 
 // GraphQL-чтение: GET с variables/features в query string
@@ -174,16 +202,85 @@ export async function graphqlRead(
   }
 }
 
-// GraphQL-мутация: POST {variables, queryId}.
+// GraphQL-мутация: POST {variables, queryId} с заголовком
+// x-client-transaction-id (tx).
 //
-// ВАЖНО: база — api.<hostname>/graphql, а не /i/api/graphql. Текущий клиент
-// X использует api.x.com для мутаций; старый роутер /i/api/graphql не
-// содержит часть новых операций и отвечает 404 (проверено 2026-12:
-// CreateRetweet/BookmarkAdd там отсутствуют). Чтение (graphqlGet) пока
-// оставлено на /i/api/graphql — там всё работает.
+// ЗАЧЕМ tx (фикс «удаляющихся» твитов, 2026-12): анти-автоматизация X
+// отклоняет/удаляет записи без валидного tx. Без него: same-origin
+// /i/api/graphql → жёсткий 344; api.<hostname>/graphql → 200 + rest_id, но
+// медиа молча отбрасывается и твит превращается в tombstone. tx генерирует
+// txId.js (порт пакета Lqm1/x-client-transaction-id).
+//
+// Маршрутизация: same-origin роутер /i/api/graphql, при 404 — фолбэк на
+// api.<hostname>/graphql.
+//
+// Путь для tx: канонический /graphql/<queryId>/<op> (формат из README пакета).
+// Если сервер сверяет tx с сырым путём запроса, канонический путь не совпадает
+// с /i/api/graphql/... — поэтому при 344 пробуем и полный путь запроса, каждый
+// раз со свежей сессией tx (invalidateTxSession).
+//
+// Если сама генерация tx упала — шлём без заголовка (предупреждение в консоль),
+// чтобы не валить всю операцию.
+//
+// Rate-limit (этап 2): перед отправкой проверяем, не действует ли лимит на
+// операцию (assertNotLimited); при 429/кодах 88/130 лимит запоминается
+// под ключом-именем операции (см. rateLimit.js).
 export async function graphqlPost(queryId, operationName, variables = {}) {
-  return apiPost(
-    `https://api.${location.hostname}/graphql/${queryId}/${operationName}`,
-    { variables, queryId },
-  );
+  assertNotLimited(operationName);
+  const body = { variables, queryId };
+  const rateLimitKey = operationName;
+  const sameOriginUrl = `/i/api/graphql/${queryId}/${operationName}`;
+  const apiUrl = `https://api.${location.hostname}/graphql/${queryId}/${operationName}`;
+  const canonicalTxPath = `/graphql/${queryId}/${operationName}`;
+
+  const post = async (url, txPath) => {
+    const headers = {};
+    try {
+      headers["x-client-transaction-id"] = await getTransactionId("POST", txPath);
+    } catch (err) {
+      // Генерация tx не удалась — шлём без заголовка (такой твит под риском
+      // удаления, но лучше, чем не отправленный).
+      console.warn("[tx] генерация не удалась, отправляю без tx:", err);
+    }
+    return apiPost(url, body, { rateLimitKey, headers });
+  };
+
+  const apiHostFallback = async () => {
+    try {
+      return await post(apiUrl, canonicalTxPath);
+    } catch (err2) {
+      // 404 и там — почти наверняка устаревший queryId (X ротирует хэши с
+      // деплоями). Даём диагностируемую ошибку.
+      if (err2 instanceof ApiError && err2.status === 404) {
+        throw new ApiError(
+          t("api.staleQueryId", { operation: operationName }),
+          { status: 404 },
+        );
+      }
+      throw err2;
+    }
+  };
+
+  // Кандидаты tx-пути для same-origin: канонический (README пакета), затем
+  // полный путь запроса. При 344 — свежая сессия и следующий кандидат.
+  const txPathCandidates = [canonicalTxPath, sameOriginUrl];
+  let lastErr;
+  for (const txPath of txPathCandidates) {
+    try {
+      return await post(sameOriginUrl, txPath);
+    } catch (err) {
+      lastErr = err;
+      // 344 — tx отклонён: обновляем сессию и пробуем следующий путь.
+      if (err instanceof ApiError && err.code === 344) {
+        invalidateTxSession();
+        continue;
+      }
+      // 404 — операции нет в same-origin роутере; пробуем api.<hostname>.
+      if (err instanceof ApiError && err.status === 404) {
+        return await apiHostFallback();
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
 }

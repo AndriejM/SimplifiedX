@@ -73,17 +73,27 @@ function charWeight(cp) {
   return 1;
 }
 
-// Опубликовать твит. options: { text, replyTo?, quoteUrl? }
+// Опубликовать твит. options: { text, replyTo?, quoteUrl?, mediaIds? }
+// mediaIds — id загруженного медиа (см. media.js uploadMedia); до 4 фото
+// либо одно видео/GIF. Пустой текст допустим, если есть медиа.
 // Возвращает модель Tweet созданного твита (parseTweetResult).
-export async function createTweet({ text, replyTo = null, quoteUrl = null } = {}) {
+export async function createTweet({ text, replyTo = null, quoteUrl = null, mediaIds = null } = {}) {
   const trimmed = (text ?? "").trim();
-  if (!trimmed) throw new Error(t("compose.emptyError"));
+  if (!trimmed && !mediaIds?.length) throw new Error(t("compose.emptyError"));
 
   const variables = {
     tweet_text: trimmed,
     media: { media_entities: [], possibly_sensitive: false },
     semantic_annotation_ids: [],
   };
+  if (mediaIds?.length) {
+    // Форма media_entities сверена с OldTwitter (postV2) и бандлами X:
+    // { media_id, tagged_users }.
+    variables.media.media_entities = mediaIds.map((id) => ({
+      media_id: id,
+      tagged_users: [],
+    }));
+  }
   if (replyTo) {
     variables.reply = {
       in_reply_to_tweet_id: replyTo,
