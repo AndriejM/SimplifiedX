@@ -117,9 +117,16 @@ function segmented({ name, options, selected, onChange }) {
 }
 
 // Слайдер (размер шрифта карточки / ширина ленты). Во время перетаскивания
-// (input) сразу обновляет CSS-переменную на <html> — живое превью без записи
-// в storage; по отпуске (change) сохраняет настройку. applyLayout в index.js
-// выставляет те же переменные при загрузке и внешних изменениях.
+// (input) обновляется только подпись со значением; сама CSS-переменная
+// выставляется по отпуске ползунка (change).
+//
+// Отложенное применение принципиально для слайдера ширины: он лежит внутри
+// колонки контента, которую сам же и меняет. Если применять ширину на каждом
+// движении, колонка ресайзится → ползунок уезжает под курсор → его значение
+// пересчитывается от нового положения → снова ресайз. Получается петля
+// обратной связи (дрожание интерфейса). Применение по отпуске разрывает петлю:
+// во время драга раскладка не меняется. applyLayout в index.js выставляет те
+// же переменные при загрузке и внешних изменениях.
 function slider({ min, max, step, value, unit, cssVar, onChange }) {
   const input = h("input", {
     type: "range",
@@ -132,9 +139,9 @@ function slider({ min, max, step, value, unit, cssVar, onChange }) {
   const valueEl = h("span", { class: "sx-setting-value" }, `${value}${unit}`);
   input.addEventListener("input", () => {
     valueEl.textContent = `${input.value}${unit}`;
-    document.documentElement.style.setProperty(cssVar, `${input.value}${unit}`);
   });
   input.addEventListener("change", () => {
+    document.documentElement.style.setProperty(cssVar, `${input.value}${unit}`);
     onChange(Number(input.value));
   });
   return h("div", { class: "sx-setting-slider" }, input, valueEl);
