@@ -48,7 +48,7 @@ export function renderSettings(root) {
 
   const cardFontSlider = slider({
     min: 14,
-    max: 20,
+    max: 40,
     step: 1,
     value: settings.cardFont,
     unit: "px",
@@ -58,7 +58,7 @@ export function renderSettings(root) {
 
   const feedWidthSlider = slider({
     min: 480,
-    max: 900,
+    max: 1600,
     step: 20,
     value: settings.feedWidth,
     unit: "px",
