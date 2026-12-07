@@ -50,7 +50,16 @@ export function tweetCard(tweet, { lead = false } = {}) {
   let translated = false;
   const translateBtn = h("button", {
     class: "sx-translate-btn",
-    onClick: () => (translated ? restoreOriginal() : doTranslate()),
+    onClick: (e) => {
+      // stopPropagation обязателен: setTranslateState ниже заменяет иконку
+      // (replaceChildren) и отцепляет e.target от DOM ещё до того, как клик
+      // всплывёт до обработчика карточки. Без остановки guard карточки
+      // (e.target.closest("button")) уже не находит кнопку — и клик по иконке
+      // открывал твит вместо перевода. Та же защита, что у кнопки скачивания.
+      e.stopPropagation();
+      if (translated) restoreOriginal();
+      else doTranslate();
+    },
   });
   const translateInfo = h("div", { class: "sx-translate-info", hidden: true });
 
