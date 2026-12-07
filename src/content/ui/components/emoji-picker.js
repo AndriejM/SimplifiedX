@@ -106,18 +106,32 @@ export function createEmojiPicker({ onPick }) {
   }
 
   // Позиция привязана к кнопке: попап открывается вниз от неё (top/left —
-  // относительно модалки, она position: relative). Пересчитывается при
-  // прокрутке тела и ресайзе окна, чтобы stay-привязан к кнопке.
+  // относительно модалки, она position: relative). Высота ограничивается
+  // свободным местом до низа вьюпорта, чтобы на коротких окнах попап не
+  // выпадал за границу браузера; если и минимальной высоты под кнопкой не
+  // хватает — попап прижимается вверх (всё равно целиком видим).
+  // Пересчитывается при прокрутке тела и ресайзе окна.
   function position() {
     const modal = button.closest(".sx-modal");
     if (!modal) return;
     const b = button.getBoundingClientRect();
     const m = modal.getBoundingClientRect();
-    popup.style.top = `${Math.round(b.bottom - m.top + 6)}px`;
+    const gap = 6; // зазор под кнопкой
+    const margin = 8; // запас до края вьюпорта
+
+    // 1) Высота: не больше 320px и не больше места под кнопкой
+    // (сетка сжимается: min-height: 0 + overflow-y: auto)
+    const below = window.innerHeight - b.bottom - gap - margin;
+    popup.style.maxHeight = `${Math.max(120, Math.min(320, below))}px`;
+
+    // 2) Вертикаль: под кнопкой, но целиком во вьюпорте
+    const h = popup.offsetHeight;
+    let top = b.bottom + gap;
+    const maxTop = window.innerHeight - h - margin;
+    if (top > maxTop) top = Math.max(m.top + margin, maxTop);
+
+    popup.style.top = `${Math.round(top - m.top)}px`;
     popup.style.left = `${Math.round(b.left - m.left)}px`;
-    // Не даём попапу уйти за низ вьюпорта — сетка сожмётся (overflow-y: auto)
-    const space = window.innerHeight - b.bottom - 12;
-    popup.style.maxHeight = `${Math.max(160, Math.min(320, space))}px`;
   }
 
   function toggle() {
