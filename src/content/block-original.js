@@ -9,9 +9,35 @@ const EXCLUDED_PATHS = [
   /^\/intent\//, // виджеты intent
 ];
 
+// Параметр ?original в URL — переключатель интерфейсов: с ним работает
+// оригинальный X (наш UI не монтируется, но добавляется кнопка возврата),
+// без него — интерфейс плагина.
+export function hasOriginalParam() {
+  return new URLSearchParams(location.search).has("original");
+}
+
+export function isExcludedPath() {
+  return EXCLUDED_PATHS.some((re) => re.test(location.pathname));
+}
+
 export function shouldReplaceUi() {
-  if (new URLSearchParams(location.search).has("original")) return false;
-  return !EXCLUDED_PATHS.some((re) => re.test(location.pathname));
+  if (hasOriginalParam()) return false;
+  return !isExcludedPath();
+}
+
+// URL для переключения интерфейса: добавляют/убирают параметр original,
+// сохраняя остальной query (например, запрос поиска /search?q=cat).
+export function urlWithOriginal() {
+  const params = new URLSearchParams(location.search);
+  params.set("original", "true");
+  return `${location.pathname}?${params}`;
+}
+
+export function urlWithoutOriginal() {
+  const params = new URLSearchParams(location.search);
+  params.delete("original");
+  const qs = params.toString();
+  return location.pathname + (qs ? `?${qs}` : "");
 }
 
 export function blockOriginalScripts() {

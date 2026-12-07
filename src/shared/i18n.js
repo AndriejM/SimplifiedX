@@ -27,6 +27,12 @@ const dictionaries = {
     "nav.search": "Search",
     "nav.settings": "Settings",
 
+    // Переключение интерфейсов
+    "ui.toOriginal": "Original X",
+    "ui.backToPlugin": "Simplified X",
+    "ui.toggleTitle":
+      "Switch between the simplified interface and the original X",
+
     // Лента
     "home.title": "Home",
     "home.following": "Following",
@@ -218,6 +224,12 @@ const dictionaries = {
     "nav.lists": "Списки",
     "nav.search": "Поиск",
     "nav.settings": "Настройки",
+
+    // Переключение интерфейсов
+    "ui.toOriginal": "Оригинальный X",
+    "ui.backToPlugin": "Упрощённый X",
+    "ui.toggleTitle":
+      "Переключаться между упрощённым интерфейсом и оригинальным X",
 
     // Лента
     "home.title": "Лента",

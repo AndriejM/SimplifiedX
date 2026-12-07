@@ -1,5 +1,11 @@
 import "./styles/app.css";
-import { shouldReplaceUi, blockOriginalScripts } from "./block-original.js";
+import {
+  shouldReplaceUi,
+  hasOriginalParam,
+  isExcludedPath,
+  blockOriginalScripts,
+} from "./block-original.js";
+import { mountOriginalToggle } from "./original-toggle.js";
 import { mountApp } from "./ui/app.js";
 import { initHotkeys } from "./ui/hotkeys.js";
 import {
@@ -10,8 +16,15 @@ import {
 import { initI18n, getLanguage, resolveLanguage } from "../shared/i18n.js";
 
 // Точка входа контент-скрипта (document_start).
-// ?original=true — escape hatch: не трогаем страницу, оставляем оригинальный X.
+// ?original=true — escape hatch: оригинальный X работает как обычно,
+// но с нашей плавающей кнопкой возврата в интерфейс плагина.
 if (shouldReplaceUi()) {
+  // Атрибут-скоуп для CSS: глобальные правила (скрытие оригинального
+  // клиента, фон, шрифты) применяются только когда активен наш интерфейс.
+  // Ставится синхронно — до первой отрисовки; на ?original=true его нет,
+  // и оригинальный X остаётся нетронутым.
+  if (document.documentElement) document.documentElement.dataset.sxApp = "1";
+
   // Блокировку запускаем сразу (MutationObserver работает и до появления body),
   // а монтирование откладываем: до DOMContentLoaded body ещё null, а до чтения
   // настроек неизвестны язык и тема (иначе была бы вспышка чужой темы/языка).
@@ -64,6 +77,10 @@ if (shouldReplaceUi()) {
   } else {
     start();
   }
+} else if (hasOriginalParam() && !isExcludedPath()) {
+  // ?original=true — оригинальный X, но с нашей плавающей кнопкой возврата
+  // в интерфейс плагина (сквозной переключатель интерфейсов).
+  mountOriginalToggle();
 }
 
 // Тема: на <html> ставится атрибут data-sx-theme со значением "light"|"dark"

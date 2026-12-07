@@ -11,6 +11,9 @@ import { renderListDetail } from "./pages/list-detail.js";
 import { renderSettings } from "./pages/settings.js";
 import { openComposer } from "./components/composer.js";
 import { syncActiveDownloads } from "../downloads.js";
+import { externalIcon } from "./icons.js";
+import { urlWithOriginal } from "../block-original.js";
+import { saveScroll, restoreScroll } from "../scroll-memory.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -130,6 +133,22 @@ export function mountApp() {
     t("composer.button"),
   );
 
+  // Сквозной переключатель интерфейсов: открывает оригинальный X на том же
+  // URL (с ?original=true). Запоминание позиции — в scroll-memory.
+  const uiToggleBtn = h(
+    "button",
+    {
+      class: "sx-ui-toggle",
+      title: t("ui.toggleTitle"),
+      onClick: () => {
+        saveScroll();
+        location.href = urlWithOriginal();
+      },
+    },
+    externalIcon(),
+    t("ui.toOriginal"),
+  );
+
   const nav = h(
     "nav",
     { class: "sx-nav" },
@@ -141,6 +160,7 @@ export function mountApp() {
     navLink("/lists", "nav.lists"),
     navLink("/search", "nav.search"),
     navLink("/settings", "nav.settings"),
+    uiToggleBtn,
   );
 
   const main = h("main", { class: "sx-main" });
@@ -196,6 +216,9 @@ export function mountApp() {
       route.render(container, params);
       pageCache.set(key, { container, scrollY: 0, at: Date.now() });
       window.scrollTo(0, 0);
+      // Вернулись из оригинального интерфейса — best-effort возвращаем
+      // позицию прокрутки, с которой уходили (контент грузится асинхронно).
+      restoreScroll();
     }
 
     activeKey = key;

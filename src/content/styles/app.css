@@ -77,13 +77,17 @@
 
 /* Скрываем оригинальный клиент X: показываем только наше приложение.
    Исключения — наши оверлеи (модалка композера, тосты), которые тоже
-   добавляются напрямую в body. */
-body > :not(#sx-root):not(.sx-modal-backdrop):not(.sx-toasts) {
+   добавляются напрямую в body.
+   Скоуп по html[data-sx-app]: атрибут ставится только когда активен наш
+   интерфейс (content/index.js), поэтому на ?original=true это правило не
+   действует и оригинальный X остаётся видимым. */
+html[data-sx-app] body
+  > :not(#sx-root):not(.sx-modal-backdrop):not(.sx-toasts) {
   display: none !important;
 }
 
-html,
-body {
+html[data-sx-app],
+html[data-sx-app] body {
   margin: 0;
   padding: 0;
   background: var(--sx-bg);
@@ -98,7 +102,7 @@ body {
 /* Тёмная тема системы: CSS x.com при prefers-color-scheme: dark красит
    html в чёрный и перекрывает наш фон в каскаде. Фиксируем фон !important'ом
    и color-scheme по разрешённой теме (иначе тёмные/светлые скроллбары и формы). */
-html {
+html[data-sx-app] {
   background: var(--sx-bg) !important;
   color-scheme: light !important;
 }
@@ -126,6 +130,9 @@ html[data-sx-theme="dark"] {
   top: 0;
   height: 100vh;
   box-sizing: border-box;
+  /* Колонка: кнопка переключения интерфейса прижимается к низу (margin-top: auto) */
+  display: flex;
+  flex-direction: column;
 }
 
 .sx-logo {
@@ -149,6 +156,56 @@ html[data-sx-theme="dark"] {
 
 .sx-nav-link.active {
   font-weight: 700;
+}
+
+/* Кнопка переключения на оригинальный интерфейс — внизу навигации */
+.sx-ui-toggle {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--sx-muted);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sx-ui-toggle:hover {
+  background: var(--sx-hover-strong);
+  color: var(--sx-text);
+}
+
+/* Плавающая кнопка возврата в плагин на оригинальном интерфейсе X
+   (?original=true). Класс единственный — стили не конфликтуют с CSS X.
+   Слева вверху — на месте логотипа X (правый нижний угол занимать нельзя:
+   там штатная кнопка «написать» и правый сайдбар). */
+.sx-original-toggle {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 2147483000;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--sx-accent, #1d9bf0);
+  color: #ffffff;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 20, 25, 0.35);
+}
+
+.sx-original-toggle:hover {
+  background: var(--sx-accent-hover, #1a8cd8);
 }
 
 /* Контент */
