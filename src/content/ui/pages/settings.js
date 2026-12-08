@@ -66,6 +66,12 @@ export function renderSettings(root) {
     onChange: (value) => saveSettings({ feedWidth: value }),
   });
 
+  const countRetweetsToggle = toggle({
+    checked: settings.countRetweets,
+    label: t("settings.countRetweets"),
+    onChange: (value) => saveSettings({ countRetweets: value }),
+  });
+
   root.append(
     h("h1", { class: "sx-page-title" }, t("settings.title")),
     h(
@@ -77,16 +83,42 @@ export function renderSettings(root) {
       settingRow(t("settings.cardFont"), cardFontSlider),
       settingRow(t("settings.feedWidth"), feedWidthSlider),
     ),
+    h(
+      "section",
+      { class: "sx-settings-section" },
+      h("h2", { class: "sx-settings-heading" }, t("settings.feed")),
+      settingRow(
+        t("settings.countRetweets"),
+        countRetweetsToggle,
+        t("settings.countRetweetsHint"),
+      ),
+    ),
   );
 }
 
-// Строка настройки: подпись слева, контрол справа.
-function settingRow(label, control) {
+// Строка настройки: подпись слева, контрол справа. Необязательная подсказка —
+// мелким приглушённым текстом под подписью.
+function settingRow(label, control, hint) {
+  const labelEl = h("div", { class: "sx-setting-label" }, label);
+  if (hint) labelEl.append(h("div", { class: "sx-setting-hint" }, hint));
+  return h("div", { class: "sx-setting-row" }, labelEl, control);
+}
+
+// Переключатель (булева настройка): чекбокс, стилизованный в «тумблер».
+function toggle({ checked, label, onChange }) {
+  const input = h("input", {
+    type: "checkbox",
+    class: "sx-setting-switch-input",
+    "aria-label": label,
+  });
+  input.checked = checked;
+  input.addEventListener("change", () => onChange(input.checked));
   return h(
-    "div",
-    { class: "sx-setting-row" },
-    h("div", { class: "sx-setting-label" }, label),
-    control,
+    "label",
+    { class: "sx-setting-switch" },
+    input,
+    h("span", { class: "sx-setting-switch-track" }),
+    h("span", { class: "sx-setting-switch-thumb" }),
   );
 }
 

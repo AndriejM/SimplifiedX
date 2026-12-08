@@ -2,6 +2,7 @@ import { h } from "../dom.js";
 import { t, tPlural } from "../../../shared/i18n.js";
 import { tweetCard } from "../components/tweet-card.js";
 import { getFollowingTimeline, getForYouTimeline } from "../../api/timeline.js";
+import { getSettingsSync } from "../../../shared/settings.js";
 
 // Страница «Лента»: вкладки «Подписки» / «Для тебя»,
 // бесконечный скролл по cursor-bottom.
@@ -26,6 +27,17 @@ const NEW_TWEETS_POLL_MS = 60_000;
 // проверку root.isConnected пропускает.
 let homePollTimer = null;
 
+// Эффективное время создания контента твита (мс). У ретвита собственное
+// created_at — время репоста (свежее), а контент — старый оригинал, поэтому
+// для ретвитов берём время оригинального твита: репост старого твита не должен
+// считаться «новым» (как и переранжированный алгоритмом старый твит).
+function tweetContentTime(tw) {
+  const source =
+    tw.isRetweet && tw.retweetedStatus?.createdAt ? tw.retweetedStatus : tw;
+  const time = new Date(source.createdAt).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
+
 export function renderHome(root) {
   if (homePollTimer) clearInterval(homePollTimer);
 
@@ -41,6 +53,12 @@ export function renderHome(root) {
   // по-настоящему новые. Берём tweet.id (для ретвита — id самой записи
   // ретвита, а не оригинального твита) — та же дедупликация, что в OldTwitter.
   const shownIds = new Set();
+  // Время самого свежего твита, уже показанного в списке (мс). Опрос считает
+  // «новыми» только твиты, созданные позже этой метки — иначе в счётчик
+  // попадали бы старые твиты, которые алгоритм («Для тебя») поднял заново
+  // после новых лайков, или репосты старых твитов. Сбрасывается при каждой
+  // свежей загрузке ленты и пересчитывается по загруженным твитам.
+  let lastSeenAt = 0;
   // Сколько новых твитов нашёл опрос (0 — кнопка скрыта).
   let newCount = 0;
 
@@ -73,8 +91,8 @@ export function renderHome(root) {
     }
   }
 
-  // Опрос: тянем первую страницу активной ленты и считаем твиты, которых ещё
-  // нет в списке. Best-effort: ошибки глотаем — повторим на следующем тике.
+  // Опрос: тянем первую страницу активной ленты и считаем по-настоящему новые
+  // твиты. Best-effort: ошибки глотаем — повторим на следующем тике.
   async function pollNewTweets() {
     // Не опрашиваем, пока страницы нет в DOM (лежит в кеше страниц) или вкладка
     // в фоне, и не вмешиваемся в уже идущую загрузку.
@@ -85,7 +103,18 @@ export function renderHome(root) {
       // Пока ждали ответ, вкладку переключили или началась загрузка —
       // результат уже неактуален.
       if (activeFeed !== feedKey || loading) return;
-      newCount = tweets.filter((tw) => !shownIds.has(tw.id)).length;
+      // Считаем только по-настоящему новые: ещё не отрисованных И созданных
+      // позже самого свежего уже показанного. Фильтр по дате отсекает старые
+      // твиты, поднятые алгоритмом заново («Для тебя» переранжирует и даёт
+      // новый импульс постам с чужими лайками), и репосты старых твитов —
+      // у них свежий ID записи, но старый контент (см. tweetContentTime).
+      // Ретвиты можно полностью исключить настройкой countRetweets.
+      const countRetweets = getSettingsSync().countRetweets;
+      newCount = tweets.filter((tw) => {
+        if (shownIds.has(tw.id)) return false;
+        if (tw.isRetweet && !countRetweets) return false;
+        return tweetContentTime(tw) > lastSeenAt;
+      }).length;
       renderNewTweetsButton();
     } catch {
       /* best-effort: опрос не критичен */
@@ -156,9 +185,14 @@ export function renderHome(root) {
       if (!append) {
         list.replaceChildren();
         shownIds.clear();
+        lastSeenAt = 0;
       }
       list.append(...tweets.map(tweetCard));
-      for (const tw of tweets) shownIds.add(tw.id);
+      for (const tw of tweets) {
+        shownIds.add(tw.id);
+        const time = tweetContentTime(tw);
+        if (time > lastSeenAt) lastSeenAt = time;
+      }
       status.textContent = tweets.length
         ? t("home.shownCount", { count: list.children.length })
         : t("home.noTweets");

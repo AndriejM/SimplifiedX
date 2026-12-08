@@ -94,6 +94,10 @@ const dictionaries = {
     "notifications.mentions": "Mentions",
     "notifications.loading": "Loading notifications...",
     "notifications.none": "No notifications",
+    "notifications.newBadge": {
+      one: "{count} new notification",
+      other: "{count} new notifications",
+    },
 
     // Страница твита
     "tweet.back": "← Back",
@@ -216,6 +220,10 @@ const dictionaries = {
     "settings.languageAuto": "Auto (browser)",
     "settings.cardFont": "Card font size",
     "settings.feedWidth": "Feed width",
+    "settings.feed": "Feed",
+    "settings.countRetweets": "Count retweets",
+    "settings.countRetweetsHint":
+      "Affects the \"new tweets\" counter. Retweets of old posts are never counted.",
 
     // Горячие клавиши
     "hotkeys.title": "Keyboard shortcuts",
@@ -310,6 +318,11 @@ const dictionaries = {
     "notifications.mentions": "Упоминания",
     "notifications.loading": "Загрузка уведомлений...",
     "notifications.none": "Уведомлений нет",
+    "notifications.newBadge": {
+      one: "{count} новое уведомление",
+      few: "{count} новых уведомления",
+      many: "{count} новых уведомлений",
+    },
 
     // Страница твита
     "tweet.back": "← Назад",
@@ -432,6 +445,10 @@ const dictionaries = {
     "settings.languageAuto": "Авто (язык браузера)",
     "settings.cardFont": "Размер шрифта карточки",
     "settings.feedWidth": "Ширина ленты",
+    "settings.feed": "Лента",
+    "settings.countRetweets": "Учитывать ретвиты",
+    "settings.countRetweetsHint":
+      "Влияет на счётчик «новых твитов». Ретвиты старых постов не учитываются.",
 
     // Горячие клавиши
     "hotkeys.title": "Горячие клавиши",

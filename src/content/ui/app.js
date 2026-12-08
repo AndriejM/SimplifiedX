@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { t } from "../../shared/i18n.js";
+import { t, tPlural } from "../../shared/i18n.js";
 import { renderHome } from "./pages/home.js";
 import { renderTweetPage } from "./pages/tweet.js";
 import { renderNotifications } from "./pages/notifications.js";
@@ -14,6 +14,12 @@ import { syncActiveDownloads } from "../downloads.js";
 import { externalIcon } from "./icons.js";
 import { urlWithOriginal } from "../block-original.js";
 import { saveScroll, restoreScroll } from "../scroll-memory.js";
+import {
+  startNotificationPolling,
+  markNotificationsSeen,
+  onNotificationBadgeChange,
+  getNotificationBadgeCount,
+} from "../notification-badge.js";
 
 // Оболочка приложения: боковая навигация + область контента + роутер.
 // Оригинальный клиент X заблокирован, поэтому навигация полностью наша:
@@ -80,6 +86,8 @@ function matchRoute(path) {
 let navigateFn = null;
 let rerenderFn = null;
 let popstateHandler = null;
+// Отписка от счётчика новых уведомлений (перевешивается при перемонтировании)
+let unsubBadge = null;
 
 export function navigate(path) {
   navigateFn?.(path);
@@ -107,12 +115,13 @@ export function mountApp() {
   // сбрасываем: контейнеры старой оболочки уже удалены из DOM.
   document.getElementById("sx-root")?.remove();
   if (popstateHandler) window.removeEventListener("popstate", popstateHandler);
+  unsubBadge?.();
   pageCache.clear();
   activeKey = null;
 
   const root = h("div", { id: "sx-root" });
 
-  const navLink = (path, labelKey) =>
+  const navLink = (path, labelKey, ...extra) =>
     h(
       "a",
       {
@@ -125,7 +134,24 @@ export function mountApp() {
         },
       },
       t(labelKey),
+      ...extra,
     );
+
+  // Бейдж с количеством новых уведомлений на ссылке «Уведомления» —
+  // заполняется из notification-badge.js (таймер опроса там же).
+  const notifBadge = h("span", { class: "sx-nav-badge", hidden: true });
+
+  const updateNotifBadge = (count) => {
+    if (count > 0) {
+      notifBadge.textContent = count > 99 ? "99+" : String(count);
+      notifBadge.title = tPlural("notifications.newBadge", count, {
+        count,
+      });
+      notifBadge.hidden = false;
+    } else {
+      notifBadge.hidden = true;
+    }
+  };
 
   const composeBtn = h(
     "button",
@@ -155,7 +181,7 @@ export function mountApp() {
     h("div", { class: "sx-logo" }, "Simplified X"),
     composeBtn,
     navLink("/", "nav.feed"),
-    navLink("/notifications", "nav.notifications"),
+    navLink("/notifications", "nav.notifications", notifBadge),
     navLink("/bookmarks", "nav.bookmarks"),
     navLink("/lists", "nav.lists"),
     navLink("/search", "nav.search"),
@@ -166,6 +192,11 @@ export function mountApp() {
   const main = h("main", { class: "sx-main" });
   root.append(nav, main);
   document.body.append(root);
+
+  // Бейдж уведомлений: подписка на обновления + текущее значение (например,
+  // при перемонтировании из-за смены языка счётчик уже мог быть nonzero).
+  unsubBadge = onNotificationBadgeChange(updateNotifBadge);
+  updateNotifBadge(getNotificationBadgeCount());
 
   const updateNav = (path) => {
     for (const link of nav.querySelectorAll(".sx-nav-link")) {
@@ -181,6 +212,9 @@ export function mountApp() {
 
   const render = () => {
     const path = location.pathname === "/home" ? "/" : location.pathname;
+    // Открытие страницы уведомлений — отмечаем всё просмотренным: сбрасываем
+    // бейдж (в этой вкладке и, через storage, в остальных).
+    if (path === "/notifications") markNotificationsSeen();
     const { route, params } = matchRoute(path);
     // Ключ кеша включает query string: разные запросы поиска — разные
     // страницы (иначе /search?q=cat и /search?q=dog делили бы одну запись).
@@ -241,6 +275,8 @@ export function mountApp() {
   // Скачивание, начавшееся до перезагрузки страницы, должно снова
   // показаться «идущим» на соответствующих кнопках (этап 6).
   syncActiveDownloads();
+  // Таймер проверки новых уведомлений (бейдж в навигации).
+  startNotificationPolling();
 }
 
 // Вытеснение старых записей кеша (активную страницу не трогаем).

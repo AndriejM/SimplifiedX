@@ -158,6 +158,38 @@ html[data-sx-theme="dark"] {
   font-weight: 700;
 }
 
+/* Ссылка со счётчиком-бейджем («Уведомления»): текст слева, бейдж справа.
+   :has() — Chrome 105+; без поддержки бейдж просто пойдёт следом за текстом. */
+.sx-nav-link:has(.sx-nav-badge) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Бейдж с количеством новых уведомлений */
+.sx-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  background: var(--sx-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* display:inline-flex перебивает UA-стиль [hidden] — дублируем явно
+   (как у .sx-new-tweets[hidden] ниже) */
+.sx-nav-badge[hidden] {
+  display: none;
+}
+
 /* Кнопка переключения на оригинальный интерфейс — внизу навигации */
 .sx-ui-toggle {
   margin-top: auto;
@@ -1272,6 +1304,62 @@ html[data-sx-theme="dark"] {
 .sx-segmented-option:has(.sx-segmented-input:focus-visible) {
   outline: 2px solid var(--sx-accent);
   outline-offset: 2px;
+}
+
+/* Переключатель-тумблер (булева настройка) */
+.sx-setting-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.sx-setting-switch-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sx-setting-switch-track {
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--sx-border-strong);
+  transition: background 0.15s;
+}
+
+.sx-setting-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+  pointer-events: none;
+}
+
+.sx-setting-switch-input:checked + .sx-setting-switch-track {
+  background: var(--sx-accent);
+}
+
+.sx-setting-switch-input:checked ~ .sx-setting-switch-thumb {
+  transform: translateX(20px);
+}
+
+.sx-setting-switch-input:focus-visible + .sx-setting-switch-track {
+  outline: 2px solid var(--sx-accent);
+  outline-offset: 2px;
+}
+
+/* Подсказка под подписью настройки (мелкий приглушённый текст) */
+.sx-setting-hint {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sx-muted);
 }
 
 /* Слайдер настройки (размер шрифта карточки / ширина ленты) */
