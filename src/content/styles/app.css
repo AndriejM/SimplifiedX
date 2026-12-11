@@ -255,6 +255,13 @@ html[data-sx-theme="dark"] {
   margin: 0;
   position: sticky;
   top: 0;
+  /* z-index: sticky-заголовок должен оставаться поверх контента ленты.
+     Без него медиа-вставки наезжают на заголовок при скролле: у
+     .sx-media-item есть position: relative, а у .sx-media-download —
+     z-index: 5, и они рисуются поверх (оба идут в DOM после заголовка).
+     Выбрано 10: выше ленточного контента, но ниже меню карточки (20),
+     модалки (200) и тостов (300). */
+  z-index: 10;
   background: var(--sx-title-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--sx-border);
