@@ -17,7 +17,8 @@ import { parseLegacyTweet, legacyUser } from "./parse.js";
 //     - template.aggregateUserActionsV1.targetObjects[].tweet.id — целевой
 //       твит (для reply/mention — твит, на который ответили/упомянули);
 //     - message.text — заголовок (с <a>-разметкой), icon.id — иконка;
-//     - created_at — timestamp в миллисекундах;
+//     - timestampMs — timestamp в миллисекундах, СТРОКОЙ (поля created_at
+//       в ответе нет);
 //   globalObjects.tweets / .users — legacy-объекты (v1.1, tweet_mode=extended).
 //
 // Строку query-параметров скопировали из OldTwitter — веб-клиент X использует
@@ -126,11 +127,14 @@ function parseNotification(n, users, tweets, unread) {
     agg.fromUsers?.[0]?.user?.id ??
     (typeof n.from === "string" ? n.from : null);
   const targetTweetId = agg.targetObjects?.[0]?.tweet?.id ?? null;
+  // timestampMs приходит строкой ("1796967412293") — new Date() её не парсит,
+  // приводим к числу; created_at — страховка на случай смены схемы API.
+  const ts = Number(n.timestampMs ?? n.created_at);
 
   return {
     id: n.id,
     type: template.type || TYPE_BY_ICON[n.icon?.id] || "other",
-    createdAt: n.created_at,
+    createdAt: Number.isFinite(ts) ? ts : null,
     messageText: stripHtml(n.message?.text),
     user: actorId ? legacyUser(users[actorId]) : null,
     tweet: targetTweetId

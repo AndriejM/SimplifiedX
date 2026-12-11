@@ -33,8 +33,18 @@ export function formatCount(n) {
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
+// Точная дата/время из created_at X ("Sat Oct 12 13:00:00 +0000 2024") —
+// для тултипа (title): показывается при наведении на относительное время.
+export function fullTime(createdAt) {
+  if (createdAt == null) return "";
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString();
+}
+
 // Относительное время из created_at X ("Sat Oct 12 13:00:00 +0000 2024")
 export function relativeTime(createdAt) {
+  if (createdAt == null) return "";
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return "";
   const diffSec = Math.max(1, Math.floor((Date.now() - date.getTime()) / 1000));

@@ -1,4 +1,4 @@
-import { h, relativeTime } from "../dom.js";
+import { h, relativeTime, fullTime } from "../dom.js";
 import { t } from "../../../shared/i18n.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
@@ -45,7 +45,7 @@ export function notificationCard(n) {
     h("span", { class: "sx-notification-text" }, n.messageText),
     h(
       "span",
-      { class: "sx-notification-time" },
+      { class: "sx-notification-time", title: fullTime(n.createdAt) },
       n.unread ? h("span", { class: "sx-notification-dot" }) : null,
       relativeTime(n.createdAt),
     ),
