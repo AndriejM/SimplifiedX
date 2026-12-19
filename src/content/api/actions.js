@@ -22,6 +22,7 @@ export const retweet = tweetAction(Q.retweet);
 export const unretweet = tweetAction(Q.unretweet);
 export const bookmark = tweetAction(Q.bookmark);
 export const unbookmark = tweetAction(Q.unbookmark);
+export const deleteTweet = tweetAction(Q.deleteTweet);
 
 function restPost(path, fields) {
   // Rate-limit (этап 2): не долбим эндпоинт, пока действует лимит

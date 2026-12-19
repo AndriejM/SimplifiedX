@@ -31,6 +31,8 @@ export const Q = {
   //   - CreateNoteTweet (>280) требует Premium-подписку аккаунта (ошибка 37).
   createTweet: { id: "k_VCwXXmI3UK310g-HTKLg", name: "CreateTweet" },
   createNoteTweet: { id: "cuvrhmg0s4pGaLWV68NNnQ", name: "CreateNoteTweet" }, // >280 символов (нужен Premium)
+  // Удаление твита (проверено живьём 2026-12-19: работает, карточка
+  // исчезает из списка после подтверждения)
   deleteTweet: { id: "6DqoQrCrai4VWFRVzm9pDg", name: "deleteTweetMutation", varName: "tweetId" },
 
   // Действия (хэши обновлены 2026-12: старые CreateRetweet/DeleteRetweet/

@@ -127,6 +127,8 @@ const dictionaries = {
     "action.block": "Block @{user}",
     "action.unblock": "Unblock @{user}",
     "action.noActions": "No actions",
+    "action.delete": "Delete post",
+    "action.confirmDelete": "Delete this post? This can't be undone.",
     "action.confirmUnfollow": "Unfollow @{user}?",
     "action.confirmBlock":
       "Block @{user}? They won't be able to follow you or see your posts.",
@@ -176,6 +178,7 @@ const dictionaries = {
     "toast.blocked": "User blocked",
     "toast.unblocked": "User unblocked",
     "toast.posted": "Posted",
+    "toast.deleted": "Post deleted",
 
     // API
     "api.notLoggedIn": "Not logged in to X — sign in on the site",
@@ -352,6 +355,8 @@ const dictionaries = {
     "action.block": "Заблокировать @{user}",
     "action.unblock": "Разблокировать @{user}",
     "action.noActions": "Нет действий",
+    "action.delete": "Удалить твит",
+    "action.confirmDelete": "Удалить этот твит? Действие необратимо.",
     "action.confirmUnfollow": "Отписаться от @{user}?",
     "action.confirmBlock":
       "Заблокировать @{user}? Пользователь не сможет подписаться на вас и смотреть ваши твиты.",
@@ -401,6 +406,7 @@ const dictionaries = {
     "toast.blocked": "Пользователь заблокирован",
     "toast.unblocked": "Пользователь разблокирован",
     "toast.posted": "Опубликовано",
+    "toast.deleted": "Твит удалён",
 
     // API
     "api.notLoggedIn": "Не авторизованы в X — войдите в аккаунт на сайте",

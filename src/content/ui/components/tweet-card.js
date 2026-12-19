@@ -21,14 +21,17 @@ import {
   unretweet,
   bookmark,
   unbookmark,
+  deleteTweet,
   followUser,
   unfollowUser,
   blockUser,
   unblockUser,
 } from "../../api/actions.js";
+import { getCurrentUser } from "../../api/user.js";
 
 // Карточка твита: автор, текст, медиа, цитата + футер действий
-// (Ответ / Ретвит / Лайк / Закладки / меню: подписка, блокировка).
+// (Ответ / Ретвит / Лайк / Закладки / меню: подписка, блокировка,
+// удаление — для своих твитов).
 //
 // Действия — оптимистичные: UI меняется сразу, при ошибке состояние
 // откатывается и показывается тост. Для ретвитов контент и действия
@@ -177,7 +180,10 @@ export function tweetCard(tweet, { lead = false } = {}) {
       )
     : null;
 
-  const { footer, inlineEl } = actionBar(inner);
+  const { footer, inlineEl } = actionBar(inner, {
+    // После удаления твита карточка исчезает из списка (лента/профиль/ответы)
+    onDeleted: () => card.remove(),
+  });
 
   const card = h(
     "article",
@@ -218,7 +224,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
 //
 // Ответ и цитирование распахивают инлайн-панель композера под футером
 // (inlineEl) — модалка осталась только для нового твита.
-function actionBar(tweet) {
+function actionBar(tweet, { onDeleted } = {}) {
   let busy = false;
 
   // Инлайн-композер ответа/цитирования (лениво: тело создаётся при первом
@@ -273,6 +279,7 @@ function actionBar(tweet) {
         quoteUrl: `https://x.com/i/status/${tweet.id}`,
         preview: { kind: "quote", screenName: tweet.user?.screenName, text: tweet.text },
       }),
+    onDeleted,
   });
 
   function sync() {
@@ -351,15 +358,22 @@ function actionBar(tweet) {
   return { footer, inlineEl: composer.el };
 }
 
-// Меню «ещё»: подписка и блокировка. Состояние (following/blocked)
-// неизвестно из ленты заранее — ведём локально и обновляем после успеха.
-// Цитирование делегируется наружу через onQuote (распахивает инлайн-панель).
-function moreMenu(tweet, { onQuote }) {
+// Меню «ещё»: подписка, блокировка и (для своих твитов) удаление.
+// Состояние (following/blocked) неизвестно из ленты заранее — ведём локально
+// и обновляем после успеха. Цитирование делегируется наружу через onQuote
+// (распахивает инлайн-панель); удаление — через onDeleted (убирает карточку).
+//
+// Принадлежность твита текущему пользователю определяется асинхронно
+// (viewerQuery кэшируется в user.js): до ответа меню рендерится без пункта
+// «Удалить», после — перерендеривается, если меню ещё открыто.
+function moreMenu(tweet, { onQuote, onDeleted }) {
   const user = tweet.user ?? {};
   const state = {
     following: !!user.following,
     blocked: false,
   };
+  let isOwn = false; // твит принадлежит текущему пользователю
+  let ownChecked = false; // viewerQuery уже запрашивали для этой карточки
 
   const menu = h("div", { class: "sx-menu", hidden: true });
 
@@ -385,11 +399,23 @@ function moreMenu(tweet, { onQuote }) {
     if (!menu.contains(e.target) && e.target !== menuBtn) close();
   }
 
-  function open() {
+  async function open() {
     renderItems();
     menu.hidden = false;
     // Откладываем: иначе текущий клик сразу закрыл бы только что открытое меню
     setTimeout(() => document.addEventListener("click", onOutside, true), 0);
+    // Принадлежность твита — асинхронно; если viewerQuery уже был (кэш),
+    // ответ придёт тем же микрозадачей и меню перерендерится сразу.
+    if (!ownChecked && user.id) {
+      ownChecked = true;
+      try {
+        const viewer = await getCurrentUser();
+        isOwn = !!viewer && viewer.id === user.id;
+      } catch {
+        /* нет сессии/ошибка — кнопка удаления не показывается */
+      }
+      if (!menu.hidden) renderItems();
+    }
   }
 
   function item(label, onClick) {
@@ -412,7 +438,7 @@ function moreMenu(tweet, { onQuote }) {
       menu.replaceChildren(item(t("action.noActions"), () => {}));
       return;
     }
-    menu.replaceChildren(
+    const items = [
       item(t("action.quote"), quoteTweet),
       item(
         state.following
@@ -426,7 +452,10 @@ function moreMenu(tweet, { onQuote }) {
           : t("action.block", { user: user.screenName }),
         toggleBlock,
       ),
-    );
+    ];
+    // Удаление доступно только для своих твитов (как в оригинальном X)
+    if (isOwn) items.push(item(t("action.delete"), deleteTweetAction));
+    menu.replaceChildren(...items);
   }
 
   function quoteTweet() {
@@ -473,6 +502,17 @@ function moreMenu(tweet, { onQuote }) {
       });
     } catch (err) {
       state.blocked = !state.blocked;
+      toast(err.message);
+    }
+  }
+
+  async function deleteTweetAction() {
+    if (!confirm(t("action.confirmDelete"))) return;
+    try {
+      await deleteTweet(tweet.id);
+      toast(t("toast.deleted"), { type: "ok" });
+      onDeleted?.();
+    } catch (err) {
       toast(err.message);
     }
   }
