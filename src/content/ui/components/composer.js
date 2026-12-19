@@ -13,11 +13,19 @@ import {
 import { photoIcon } from "../icons.js";
 import { createEmojiPicker } from "./emoji-picker.js";
 
-// Модальный композер (этап 4): новый твит, ответ, цитирование.
+// Композер (этап 4): новый твит, ответ, цитирование.
 //
-// Один композер открыт одновременно максимум один. Открытие/закрытие —
-// через openComposer()/внутренний close(). После успешной публикации
-// вызывается onPosted(созданныйТвит), затем модалка закрывается.
+// Две формы записи:
+//   • модальная (openComposer) — только для нового твита;
+//   • инлайн (createInlineComposerHost) — ответ/цитирование распахиваются
+//     панелью вниз под футером карточки.
+//
+// Тело композера (createComposer) общее для обеих форм: одно и то же поле
+// ввода, медиа, эмодзи, счётчик и логика публикации. Отличается только
+// «оболочка» (подложка модалки vs раскрывающаяся обёртка в карточке).
+//
+// Одновременно открыт максимум один композер (реестр `active`): открытие
+// модалки закрывает открытый инлайн-композер и наоборот.
 
 const LIMIT = 280;
 let active = null; // { close } текущего открытого композера
@@ -28,25 +36,26 @@ let active = null; // { close } текущего открытого композ
 //   initialText?: string  — предзаполненный текст (например, "@user "),
 //   preview?:     { kind: "reply"|"quote", screenName?, text? },
 //   onPosted?:    (tweet) => void,
+//   popupHost?:   Element — куда класть попап эмодзи. В модалке — .sx-modal
+//                    (тело прокручивается и обрезало бы попап); без значения
+//                    попап становится ребёнком тела композера (.sx-composer)
+//                    — так в инлайн-режиме, где якорем позиционирования он и
+//                    служит.
+//   onDismiss?:   () => void — «снять» по Escape: закрыть модалку / свернуть
+//                    панель. Вызывается после закрытия попапа эмодзи.
 // }
-export function openComposer(options = {}) {
+function createComposer(options = {}) {
   const {
     replyTo = null,
     quoteUrl = null,
     initialText = "",
     preview = null,
     onPosted = null,
+    popupHost = null,
+    onDismiss = null,
   } = options;
 
-  if (active) active.close();
-
   const isReply = !!replyTo;
-  const isQuote = !!quoteUrl;
-  const title = isReply
-    ? t("composer.titleReply")
-    : isQuote
-      ? t("composer.titleQuote")
-      : t("composer.titleNew");
 
   // Аватар/имя текущего пользователя (подгружается асинхронно)
   const avatar = h("div", { class: "sx-avatar sx-avatar--empty" });
@@ -119,44 +128,36 @@ export function openComposer(options = {}) {
     autoGrow();
   }
 
-  const modal = h(
+  // Тело композера — общий корень для модалки и инлайн-формы.
+  // position: relative — якорь для абсолютно позиционированного попапа эмодзи
+  // в инлайн-режиме (там попап — его ребёнок).
+  const el = h(
     "div",
-    { class: "sx-modal", role: "dialog", ariaModal: "true" },
+    { class: "sx-composer" },
+    h("div", { class: "sx-composer-author" }, avatar, authorName),
+    context,
+    textarea,
+    mediaStrip,
+    fileInput,
     h(
       "div",
-      { class: "sx-modal-header" },
-      h("span", { class: "sx-modal-title" }, title),
-      h("button", { class: "sx-modal-close", text: "✕", title: t("common.close"), onClick: () => close() }),
-    ),
-    h(
-      "div",
-      { class: "sx-modal-body" },
-      h("div", { class: "sx-composer-author" }, avatar, authorName),
-      context,
-      textarea,
-      mediaStrip,
-      fileInput,
+      { class: "sx-composer-footer" },
       h(
         "div",
-        { class: "sx-composer-footer" },
-        h(
-          "div",
-          { class: "sx-composer-tools" },
-          mediaBtn,
-          emojiPicker.button,
-          h("div", { class: "sx-composer-counter-wrap" }, counter, noteHint),
-        ),
-        postBtn,
+        { class: "sx-composer-tools" },
+        mediaBtn,
+        emojiPicker.button,
+        h("div", { class: "sx-composer-counter-wrap" }, counter, noteHint),
       ),
+      postBtn,
     ),
-    // Попап эмодзи — ребёнок модалки (позиционируется JS-ом под кнопкой
-    // пикера, открывается вниз), а не тела: тело прокручивается и обрезало
-    // бы попап.
-    emojiPicker.popup,
   );
 
-  const backdrop = h("div", { class: "sx-modal-backdrop" }, modal);
-  document.body.append(backdrop);
+  // Попап эмодзи: в модалке — ребёнок .sx-modal (позиционируется JS-ом под
+  // кнопкой пикера, открывается вниз), а не тела: тело прокручивается и
+  // обрезало бы попап. В инлайн-режиме — ребёнок тела композера, которое и
+  // служит якорем позиционирования.
+  (popupHost ?? el).append(emojiPicker.popup);
 
   // --- Счётчик ---
   function updateCounter() {
@@ -190,7 +191,6 @@ export function openComposer(options = {}) {
       // просмотре (а если пользователь сейчас на ленте — она перерисуется).
       invalidatePages(["/", "/home"]);
       toast(t("toast.posted"), { type: "ok" });
-      close();
       onPosted?.(tweet);
     } catch (err) {
       toast(err.message);
@@ -222,16 +222,6 @@ export function openComposer(options = {}) {
       item.statusEl.hidden = true;
     }
     return ids;
-  }
-
-  // --- Закрытие ---
-  function close() {
-    backdrop.remove();
-    document.removeEventListener("keydown", onKeydown, true);
-    document.removeEventListener("paste", onPaste);
-    emojiPicker.hide(); // снимаем слушатель «клик вне» пикера
-    clearMedia(); // освобождаем objectURL превью
-    if (active?.close === close) active = null;
   }
 
   // --- Медиа: добавление/удаление ---
@@ -299,15 +289,36 @@ export function openComposer(options = {}) {
     mediaStrip.hidden = true;
   }
 
+  // --- Глобальные слушатели (Escape, вставка медиа из буфера) ---
+  // В модалке включены на всё время жизни; в инлайн-режиме — только пока
+  // панель раскрыта (attach при открытии, detach при сворачивании), чтобы
+  // свёрнутые композеры не перехватывали клавиши/вставку на странице.
+  let listenersOn = false;
+  function attach() {
+    if (listenersOn) return;
+    listenersOn = true;
+    document.addEventListener("keydown", onKeydown, true);
+    document.addEventListener("paste", onPaste);
+  }
+  function detach() {
+    if (!listenersOn) return;
+    listenersOn = false;
+    document.removeEventListener("keydown", onKeydown, true);
+    document.removeEventListener("paste", onPaste);
+  }
+
   function onKeydown(e) {
+    // Композер отсоединён от DOM (страница ушла в кеш) — игнорируем, но
+    // слушатель не снимаем: при возврате на страницу он снова заработает.
+    if (!el.isConnected) return;
     if (e.key === "Escape") {
       e.stopPropagation();
-      // Сначала закрываем попап эмодзи, и только потом — модалку
+      // Сначала закрываем попап эмодзи, и только потом — сам композер
       if (emojiPicker.isOpen()) {
         emojiPicker.hide();
         return;
       }
-      close();
+      onDismiss?.();
     }
   }
 
@@ -316,8 +327,9 @@ export function openComposer(options = {}) {
   // вставляем только его, текстовое содержимое буфера игнорируем (как в X:
   // при копировании картинки со страницы буфер часто содержит ещё и URL).
   function onPaste(e) {
-    // Фокус мог уйти на страницу под модалкой — там вставка не наша
-    if (e.target !== document.body && !backdrop.contains(e.target)) return;
+    if (!el.isConnected) return;
+    // Фокус мог уйти на страницу под композером — там вставка не наша
+    if (e.target !== document.body && !el.contains(e.target)) return;
     const dt = e.clipboardData;
     if (!dt) return;
     let files = [...dt.files].filter(isMediaFile);
@@ -336,7 +348,7 @@ export function openComposer(options = {}) {
     updateCounter();
   }
 
-  // --- События ---
+  // --- События тела ---
   function autoGrow() {
     textarea.style.height = "auto";
     textarea.style.height = `${textarea.scrollHeight}px`;
@@ -352,19 +364,8 @@ export function openComposer(options = {}) {
     }
   });
   postBtn.addEventListener("click", post);
-  backdrop.addEventListener("mousedown", (e) => {
-    if (e.target === backdrop) close();
-  });
-  document.addEventListener("keydown", onKeydown, true);
-  document.addEventListener("paste", onPaste);
 
-  active = { close };
   updateCounter();
-
-  // Фокус и курсор в конец предзаполненного текста
-  textarea.focus();
-  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-  autoGrow();
 
   // Аватар/имя текущего пользователя (не блокируем открытие)
   getCurrentUser()
@@ -378,7 +379,183 @@ export function openComposer(options = {}) {
       /* не авторизованы или ошибка — оставляем заглушку */
     });
 
+  return {
+    el,
+    attach,
+    detach,
+    // Фокус и курсор в конец предзаполненного текста
+    focus() {
+      textarea.focus();
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      autoGrow();
+    },
+    blur() {
+      textarea.blur();
+    },
+    hidePopup() {
+      emojiPicker.hide(); // снимаем слушатель «клик вне» пикера
+    },
+    post,
+    // Полная очистка: слушатели, попап эмодзи, objectURL превью медиа.
+    // Сам el из DOM не убирает — это забота вызывающей стороны.
+    destroy() {
+      detach();
+      emojiPicker.hide();
+      clearMedia();
+    },
+  };
+}
+
+// Модальный композер — только для нового твита (кнопка «Написать», хоткей n).
+// Ответ/цитирование больше не открывают модалку: они распахиваются инлайн
+// через createInlineComposerHost(). Параметры replyTo/quoteUrl сохранены для
+// совместимости, но вызывающие стороны их не передают.
+export function openComposer(options = {}) {
+  if (active) active.close();
+
+  const isReply = !!options.replyTo;
+  const isQuote = !!options.quoteUrl;
+  const title = isReply
+    ? t("composer.titleReply")
+    : isQuote
+      ? t("composer.titleQuote")
+      : t("composer.titleNew");
+
+  const modal = h("div", { class: "sx-modal", role: "dialog", ariaModal: "true" });
+  const body = h("div", { class: "sx-modal-body" });
+  modal.append(
+    h(
+      "div",
+      { class: "sx-modal-header" },
+      h("span", { class: "sx-modal-title" }, title),
+      h("button", { class: "sx-modal-close", text: "✕", title: t("common.close"), onClick: () => close() }),
+    ),
+    body,
+  );
+
+  const core = createComposer({
+    ...options,
+    popupHost: modal,
+    onDismiss: () => close(),
+    onPosted: (tweet) => {
+      close();
+      options.onPosted?.(tweet);
+    },
+  });
+  body.append(core.el);
+
+  const backdrop = h("div", { class: "sx-modal-backdrop" }, modal);
+  document.body.append(backdrop);
+  backdrop.addEventListener("mousedown", (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  const handle = { close };
+  active = handle;
+  core.attach();
+  core.focus();
+
+  function close() {
+    backdrop.remove();
+    core.destroy();
+    if (active === handle) active = null;
+  }
+
   return { close };
+}
+
+// Инлайн-композер (ответ/цитирование): панель, распахивающаяся вниз под
+// футером карточки. Одна обёртка на карточку; её el вставляется после
+// футера действий.
+//
+// toggle(mode, options):
+//   • повторный вызов с той же mode — свернуть панель (черновик сохраняется:
+//     тело композера не пересоздаётся);
+//   • другая mode — тело пересоздаётся под новый превью/цель.
+//
+// Одновременно раскрыта максимум одна панель (реестр `active` в модуле).
+export function createInlineComposerHost() {
+  const inner = h("div", { class: "sx-inline-composer-inner" });
+  const el = h("div", { class: "sx-inline-composer" }, inner);
+
+  let core = null;
+  let mode = null;
+  let expanded = false;
+  let settledTimer = null;
+  const handle = { close: collapse };
+
+  function isOpen() {
+    return expanded;
+  }
+
+  function collapse() {
+    if (!expanded) return;
+    expanded = false;
+    el.classList.remove("sx-inline-composer--open", "sx-inline-composer--settled");
+    clearTimeout(settledTimer);
+    if (core) {
+      core.detach(); // глобальные слушатели — только пока панель раскрыта
+      core.blur(); // иначе фокус остаётся в спрятанном поле
+      core.hidePopup();
+    }
+    if (active === handle) active = null;
+  }
+
+  function destroyCore() {
+    if (core) {
+      core.destroy();
+      core = null;
+    }
+    inner.replaceChildren();
+    mode = null;
+    expanded = false;
+  }
+
+  function toggle(nextMode, options = {}) {
+    // Та же mode и уже раскрыта — сворачиваем (черновик сохраняем)
+    if (expanded && mode === nextMode) {
+      collapse();
+      return;
+    }
+    // Другая mode или тела ещё нет — пересоздаём под новые параметры
+    if (!core || mode !== nextMode) {
+      destroyCore();
+      core = createComposer({
+        ...options,
+        // popupHost не задан → попап эмодзи станет ребёнком .sx-composer
+        onDismiss: () => collapse(),
+        onPosted: () => collapse(),
+      });
+      inner.append(core.el);
+      mode = nextMode;
+    }
+    expand();
+  }
+
+  function expand() {
+    // Закрываем любой другой открытый композер (модалку или чужую панель)
+    if (active && active !== handle) active.close();
+    expanded = true;
+    active = handle;
+    el.classList.add("sx-inline-composer--open");
+    clearTimeout(settledTimer);
+    // После анимации раскрывания разрешаем overflow, чтобы попап эмодзи не
+    // обрезался обёрткой (во время анимации он закрыт и не нужен).
+    settledTimer = setTimeout(() => {
+      if (expanded) el.classList.add("sx-inline-composer--settled");
+    }, 240);
+    core.attach();
+    core.focus();
+  }
+
+  // Полная очистка (например, при удалении карточки).
+  function destroy() {
+    clearTimeout(settledTimer);
+    destroyCore();
+    if (active === handle) active = null;
+  }
+
+  return { el, toggle, collapse, destroy, isOpen };
 }
 
 // Файл подходит для вставки из буфера как медиа (фото/GIF/видео).

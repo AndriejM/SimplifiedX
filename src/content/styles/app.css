@@ -502,6 +502,7 @@ html[data-sx-theme="dark"] {
   border: 1px solid var(--sx-border-strong);
   border-radius: 14px;
   padding: 10px 14px;
+  cursor: pointer;
 }
 
 .sx-quoted-header {
@@ -965,6 +966,58 @@ html[data-sx-theme="dark"] {
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+}
+
+/* Корень тела композера — общий для модальной и инлайн-форм.
+   position: relative — якорь для абсолютно позиционированного попапа эмодзи
+   (в инлайн-режиме попап — его ребёнок). flex-колонка с gap — отступы между
+   строками (автор, превью, поле ввода, медиа, футер); в модалке раньше их
+   давал .sx-modal-body, теперь они живут здесь. */
+.sx-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Инлайн-композер (ответ/цитирование): панель, распахивающаяся вниз под
+   футером карточки. Анимация высоты — grid-template-rows 0fr→1fr (плавная,
+   без замера контента в JS). Отрицательный margin-top гасит gap карточки,
+   чтобы свёрнутая панель (высота 0) не добавляла лишнего места. После
+   анимации JS вешает --settled: overflow становится visible, чтобы попап
+   эмодзи не обрезался обёрткой. */
+.sx-inline-composer {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -8px; /* гасит gap:8px карточки твита (.sx-tweet) */
+  transition: grid-template-rows 0.22s ease;
+}
+
+/* В уведомлениях gap тела — 6px, гасим соответственно */
+.sx-notification-body > .sx-inline-composer {
+  margin-top: -6px;
+}
+
+.sx-inline-composer--open {
+  grid-template-rows: 1fr;
+}
+
+.sx-inline-composer-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.sx-inline-composer--settled .sx-inline-composer-inner {
+  overflow: visible;
+}
+
+/* Вкладка панели внутри карточки: отступ от футера + лёгкий фон «встроенного
+   блока». Стили только для инлайн-режима — у композера в модалке их нет. */
+.sx-inline-composer .sx-composer {
+  margin-top: 8px;
+  padding: 12px 14px;
+  background: var(--sx-hover);
+  border-radius: 12px;
 }
 
 /* Автор (текущий пользователь) */

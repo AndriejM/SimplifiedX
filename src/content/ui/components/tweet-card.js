@@ -3,7 +3,7 @@ import { t } from "../../../shared/i18n.js";
 import { bestVideoUrl } from "../../api/parse.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
-import { openComposer } from "./composer.js";
+import { createInlineComposerHost } from "./composer.js";
 import { downloadButton } from "./download-button.js";
 import { translateTweet, browserLang } from "../../api/translate.js";
 import {
@@ -153,10 +153,21 @@ export function tweetCard(tweet, { lead = false } = {}) {
       )
     : null;
 
+  // Клик по рамке цитаты открывает САМ цитируемый твит (а не твит
+  // с цитированием). stopPropagation — чтобы клик не всплыл до обработчика
+  // карточки и не навигировал на inner.id. Возврат «Назад» штатно работает
+  // через history.pushState/popstate: цитата → назад → цитирование →
+  // назад → лента.
   const quoted = inner.quoted
     ? h(
         "div",
-        { class: "sx-tweet-quoted" },
+        {
+          class: "sx-tweet-quoted",
+          onClick: (e) => {
+            e.stopPropagation();
+            navigate(`/status/${inner.quoted.id}`);
+          },
+        },
         h(
           "div",
           { class: "sx-quoted-header" },
@@ -166,7 +177,7 @@ export function tweetCard(tweet, { lead = false } = {}) {
       )
     : null;
 
-  const { footer } = actionBar(inner);
+  const { footer, inlineEl } = actionBar(inner);
 
   const card = h(
     "article",
@@ -189,11 +200,13 @@ export function tweetCard(tweet, { lead = false } = {}) {
     media,
     quoted,
     footer,
+    inlineEl,
   );
 
-  // Клик по карточке открывает страницу твита (кроме кликов по кнопкам)
+  // Клик по карточке открывает страницу твита (кроме кликов по кнопкам и
+  // внутри инлайн-композера ответа/цитирования)
   card.addEventListener("click", (e) => {
-    if (e.target.closest("button, a, .sx-menu")) return;
+    if (e.target.closest("button, a, .sx-menu, .sx-inline-composer")) return;
     navigate(`/status/${inner.id}`);
   });
 
@@ -202,8 +215,15 @@ export function tweetCard(tweet, { lead = false } = {}) {
 
 // Футер действий + меню «ещё». Состояние живёт в объекте tweet
 // (мутируется оптимистично), DOM обновляется через sync().
+//
+// Ответ и цитирование распахивают инлайн-панель композера под футером
+// (inlineEl) — модалка осталась только для нового твита.
 function actionBar(tweet) {
   let busy = false;
+
+  // Инлайн-композер ответа/цитирования (лениво: тело создаётся при первом
+  // открытии). Одна панель на карточку; toggle свернёт её при повторном клике.
+  const composer = createInlineComposerHost();
 
   const replyBtn = h(
     "button",
@@ -211,7 +231,7 @@ function actionBar(tweet) {
       class: "sx-action",
       title: t("action.reply"),
       onClick: () =>
-        openComposer({
+        composer.toggle("reply", {
           replyTo: tweet.id,
           initialText: tweet.user?.screenName ? `@${tweet.user.screenName} ` : "",
           preview: {
@@ -247,7 +267,13 @@ function actionBar(tweet) {
     bookmarkIcon(),
   );
 
-  const { menuBtn, menu } = moreMenu(tweet);
+  const { menuBtn, menu } = moreMenu(tweet, {
+    onQuote: () =>
+      composer.toggle("quote", {
+        quoteUrl: `https://x.com/i/status/${tweet.id}`,
+        preview: { kind: "quote", screenName: tweet.user?.screenName, text: tweet.text },
+      }),
+  });
 
   function sync() {
     rtValue.textContent = formatCount(tweet.retweetCount);
@@ -322,12 +348,13 @@ function actionBar(tweet) {
     menu,
   );
 
-  return { footer };
+  return { footer, inlineEl: composer.el };
 }
 
 // Меню «ещё»: подписка и блокировка. Состояние (following/blocked)
 // неизвестно из ленты заранее — ведём локально и обновляем после успеха.
-function moreMenu(tweet) {
+// Цитирование делегируется наружу через onQuote (распахивает инлайн-панель).
+function moreMenu(tweet, { onQuote }) {
   const user = tweet.user ?? {};
   const state = {
     following: !!user.following,
@@ -403,10 +430,7 @@ function moreMenu(tweet) {
   }
 
   function quoteTweet() {
-    openComposer({
-      quoteUrl: `https://x.com/i/status/${tweet.id}`,
-      preview: { kind: "quote", screenName: user.screenName, text: tweet.text },
-    });
+    onQuote();
   }
 
   async function toggleFollow() {

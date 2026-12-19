@@ -2,7 +2,7 @@ import { h, relativeTime, fullTime } from "../dom.js";
 import { t } from "../../../shared/i18n.js";
 import { navigate } from "../app.js";
 import { toast } from "../toast.js";
-import { openComposer } from "./composer.js";
+import { createInlineComposerHost } from "./composer.js";
 import { favoriteTweet, unfavoriteTweet } from "../../api/actions.js";
 import {
   replyIcon,
@@ -52,7 +52,10 @@ export function notificationCard(n) {
   );
 
   const preview = n.tweet ? tweetPreview(n.tweet) : null;
-  const actions = n.tweet ? actionRow(n) : null;
+  // Инлайн-композер ответа (распахивается вниз под панелью действий) —
+  // модалка осталась только для нового твита.
+  const composer = n.tweet ? createInlineComposerHost() : null;
+  const actions = n.tweet ? actionRow(n, composer) : null;
 
   const card = h(
     "div",
@@ -61,12 +64,20 @@ export function notificationCard(n) {
       dataset: { id: n.id },
     },
     h("div", { class: `sx-notification-icon ${iconClass}` }, iconFn()),
-    h("div", { class: "sx-notification-body" }, header, preview, actions),
+    h(
+      "div",
+      { class: "sx-notification-body" },
+      header,
+      preview,
+      actions,
+      composer ? composer.el : null,
+    ),
   );
 
-  // Клик по карточке открывает страницу твита (кроме кликов по кнопкам)
+  // Клик по карточке открывает страницу твита (кроме кликов по кнопкам и
+  // внутри инлайн-композера ответа)
   card.addEventListener("click", (e) => {
-    if (e.target.closest("button, a")) return;
+    if (e.target.closest("button, a, .sx-inline-composer")) return;
     if (n.tweet) navigate(`/status/${n.tweet.id}`);
   });
 
@@ -95,9 +106,9 @@ function tweetPreview(tweet) {
   );
 }
 
-// Быстрые действия: «Ответить» (открыть ветку) и «Лайк» (лайк целевого
-// твита прямо из уведомления).
-function actionRow(n) {
+// Быстрые действия: «Ответить» (распахнуть инлайн-панель ответа) и «Лайк»
+// (лайк целевого твита прямо из уведомления).
+function actionRow(n, composer) {
   const row = h("div", { class: "sx-notification-actions" });
 
   row.append(
@@ -108,7 +119,7 @@ function actionRow(n) {
         title: t("action.reply"),
         onClick: (e) => {
           e.stopPropagation();
-          openComposer({
+          composer.toggle("reply", {
             replyTo: n.tweet.id,
             initialText: n.tweet.user?.screenName
               ? `@${n.tweet.user.screenName} `
