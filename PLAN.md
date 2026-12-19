@@ -117,7 +117,9 @@
 ├── dist/                      # сборка (в gitignore)
 ├── package.json
 ├── PLAN.md
-└── README.md
+├── LICENSE                    # MIT
+├── README.md                  # English
+└── README.ru.md               # Русский
 ```
 
 ## 5. Этапы

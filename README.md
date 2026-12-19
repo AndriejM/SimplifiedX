@@ -1,93 +1,107 @@
 # Simplified X
 
-Хром-расширение, которое заменяет интерфейс [x.com](https://x.com) на
-упрощённый и удобный: ленты, уведомления, публикация твитов, перевод,
-скачивание медиа.
+**Language:** [English](README.md) | [Русский](README.ru.md)
 
-**План и результаты изучения референсных плагинов — в [PLAN.md](PLAN.md).**
+A Chrome extension that replaces the [x.com](https://x.com) interface with a
+simplified and convenient one: timelines, notifications, posting, translation,
+media downloads.
 
-## Возможности
+**The plan and findings from the reference extensions — in [PLAN.md](PLAN.md).**
 
-- [x] Скелет: блокировка оригинального клиента, оболочка с навигацией,
-      API-клиент, smoke-тест загрузки ленты «Подписки»
-- [x] Ленты «Подписки» / «Для тебя»: бесконечный скролл, карточки твитов
-      с медиа и цитатами, футер действий (Ответ/Ретвит/Лайк/Закладки,
-      меню Подписаться/Заблокировать/Удалить свой твит), страница твита
-      с ответами
-- [x] Кнопка «Показать N новых твитов» над лентой: фоновый опрос первой
-      страницы по таймеру (как в оригинальном X / OldTwitter), по клику —
-      перезагрузка ленты
-- [x] Уведомления с ответом/лайком
-- [x] Публикация твитов (включая ответы, цитирование и медиа: фото/GIF/видео,
-      в т.ч. вставкой из буфера обмена — Ctrl+V)
-- [x] Перевод твитов (встроенный сервис X, без ключей)
-- [x] Скачивание медиа в папку загрузок браузера (кнопка на фото/видео/GIF)
-- [x] Закладки: отдельная страница с сохранёнными твитами
-- [x] Тёмная тема (светлая / тёмная / авто по системной схеме)
-- [x] Экран настроек `/settings`: тема, язык интерфейса, размер шрифта
-      карточки и ширина ленты (слайдеры, применяются на лету)
-- [x] Локализация: английский и русский (выбор языка, «авто» = язык браузера)
-- [x] Горячие клавиши (`n`, `g`+буква, `?` — справка)
-- [x] Кеш страниц: возврат из карточки твита мгновенный, без повторной
-      загрузки ленты (keep-alive + восстановление скролла)
-- [x] Поиск: вкладки «Топ/Актуальные/Люди», твиты и пользователи
-- [x] Профиль пользователя: шапка + вкладки «Твиты» / «Медиа»
-- [x] Списки: мои списки и таймлайн выбранного списка
+## Author
 
-## Установка (для разработки)
+Andriy Melnyk (Андрей Мельник) — [andriejsoft@gmail.com](mailto:andriejsoft@gmail.com)
 
-1. Установить зависимости и собрать:
+## License
+
+Released under the MIT License — see [LICENSE](LICENSE). You may use, copy, modify, merge,
+publish, distribute, sublicense and/or sell copies of this software, provided the copyright
+notice and the license notice are kept with it. The software is provided without any warranty.
+
+## Features
+
+- [x] Skeleton: original client blocking, shell with navigation, API client,
+      smoke test loading the "Following" timeline
+- [x] "Following" / "For you" timelines: infinite scroll, tweet cards with
+      media and quotes, action footer (Reply/Retweet/Like/Bookmark, menu:
+      Follow/Block/Delete own post), tweet page with replies
+- [x] "Show N new posts" button above the timeline: background polling of the
+      first page on a timer (like the original X / OldTwitter), click reloads
+      the timeline
+- [x] Notifications with replies and likes
+- [x] Posting tweets (including replies, quotes and media: photos/GIF/videos,
+      also via clipboard paste — Ctrl+V)
+- [x] Tweet translation (built-in X service, no API keys)
+- [x] Media downloads to the browser's downloads folder (button on
+      photos/videos/GIFs)
+- [x] Bookmarks: a separate page with saved tweets
+- [x] Dark theme (light / dark / auto by system scheme)
+- [x] Settings screen `/settings`: theme, interface language, card font size
+      and timeline width (sliders, applied on the fly)
+- [x] Localization: English and Russian (language choice, "auto" = browser
+      language)
+- [x] Keyboard shortcuts (`n`, `g`+letter, `?` — help)
+- [x] Page cache: returning from a tweet card is instant, without reloading
+      the timeline (keep-alive + scroll restoration)
+- [x] Search: "Top/Latest/People" tabs, tweets and users
+- [x] User profile: header + "Posts" / "Media" tabs
+- [x] Lists: my lists and the selected list's timeline
+
+## Installation (for development)
+
+1. Install dependencies and build:
 
    ```sh
    npm install
-   npm run build   # или npm run dev — пересборка при изменениях
+   npm run build   # or npm run dev — rebuild on changes
    ```
 
-2. Открыть `chrome://extensions`, включить «Режим разработчика».
-3. «Загрузить распакованное» → выбрать папку `dist/`.
-4. Открыть [x.com](https://x.com) (нужно быть авторизованным).
+2. Open `chrome://extensions`, enable "Developer mode".
+3. "Load unpacked" → select the `dist/` folder.
+4. Open [x.com](https://x.com) (you need to be signed in).
 
 ## Escape hatch
 
-Чтобы посмотреть оригинальный интерфейс X, нажмите кнопку «Оригинальный X»
-внизу навигации плагина (или добавьте к URL параметр `?original=true`).
-На оригинальном экране в правом нижнем углу есть плавающая кнопка «Упрощённый
-X» — она возвращает обратно в интерфейс плагина. Позиция прокрутки
-по возможности сохраняется при переключении.
+To view the original X interface, click the "Original X" button at the bottom
+of the extension navigation (or add `?original=true` to the URL). On the
+original screen there is a floating "Simplified X" button in the bottom-right
+corner — it takes you back to the extension UI. The scroll position is
+restored on switch where possible.
 
-## Обслуживание
+## Maintenance
 
-X ротирует GraphQL-хэши (queryId) при своих деплоях — каждые несколько недель.
-Если страница начинает отвечать ошибкой «queryId устарел» или 404/422:
+X rotates its GraphQL hashes (queryId) with its deploys — every few weeks.
+If a page starts failing with "queryId is likely outdated" or 404/422:
 
-1. Откройте `x.com/?original=true`, DevTools → Network → фильтр `graphql`.
-2. Найдите операцию в URL: `/i/api/graphql/<queryId>/<Operation>`.
-3. Обновите хэш в реестре `src/content/api/queries.js` (процесс описан в
-   шапке файла).
+1. Open `x.com/?original=true`, DevTools → Network → filter `graphql`.
+2. Find the operation in the URL: `/i/api/graphql/<queryId>/<Operation>`.
+3. Update the hash in the registry `src/content/api/queries.js` (the process
+   is described in the file header).
 
-Чтения идут через `graphqlRead` (GET → POST fallback на двух роутерах),
-поэтому часть миграций X переживает автоматически. Частичные ошибки GraphQL
-(200 + данные + errors[]) чтения терпят, мутации — строгие (см. `client.js`).
+Reads go through `graphqlRead` (GET → POST fallback on two routers), so the
+extension survives some X migrations automatically. Partial GraphQL errors
+(200 + data + errors[]) are tolerated for reads, mutations are strict
+(see `client.js`).
 
-Все мутации уходят с заголовком `x-client-transaction-id` (tx, генерирует
-`src/content/api/txId.js`) — без него анти-автоматизация X молча отбрасывает
-медиа и удаляет твиты. Если публикация начнёт падать с 344 или твиты
-исчезать — проверьте генерацию tx (документ `/i/jf/` и бандл со спиннером
-загрузки могут меняться при деплоях X).
+All mutations are sent with an `x-client-transaction-id` header (tx, generated
+by `src/content/api/txId.js`) — without it X's anti-automation silently drops
+media and deletes tweets. If posting starts failing with 344 or tweets
+disappear, check tx generation (the `/i/jf/` document and the spinner bundle
+may change with X deploys).
 
-## Структура
+## Structure
 
 ```
-public/manifest.json   # манифест MV3
-scripts/build.mjs      # сборка esbuild
+public/manifest.json   # MV3 manifest
+scripts/build.mjs      # esbuild build
 src/
   background/          # service worker
   content/
-    api/               # клиент внутреннего API X (bearer + ct0)
-    ui/                # оболочка, роутер, страницы, компоненты
+    api/               # X internal API client (bearer + ct0)
+    ui/                # shell, router, pages, components
     styles/
   shared/
-examples/              # референсные расширения (вне git)
+examples/              # reference extensions (not in git)
 ```
 
-Подробности архитектуры и справочник API — в [PLAN.md](PLAN.md).
+Architecture details and the API reference — in [PLAN.md](PLAN.md).
