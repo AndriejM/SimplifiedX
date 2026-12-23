@@ -25,8 +25,15 @@ export function extractTimelineEntries(data) {
       cursorBottom = entry.content?.value;
       continue;
     }
-    const result = entry.content?.itemContent?.tweet_results?.result;
-    const tweet = parseTweetResult(result);
+    // Реклама (promoted tweets). X недавно начала вставлять её в ответы лент
+    // даже при includePromotedContent:false, поэтому рекламные записи
+    // просачивались в «Подписки» как твиты не-подписок. Пропускаем их — как
+    // уже делает search.js. Признаки рекламы: itemContent.promotedMetadata
+    // и/или entryId вида "promoted-tweet-…".
+    const itemContent = entry.content?.itemContent;
+    if (itemContent?.promotedMetadata) continue;
+    if (typeof entry.entryId === "string" && entry.entryId.startsWith("promoted-")) continue;
+    const tweet = parseTweetResult(itemContent?.tweet_results?.result);
     if (tweet) tweets.push(tweet);
   }
   return { tweets, cursorBottom };
